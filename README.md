@@ -17,9 +17,11 @@ Fight across ten levels, from the Moonlit Woods to the Heartwood. Start with a d
 | Frostfall Cliffs | Frost Sentinel |
 | Heartwood | Hollow Heart |
 
-The six routes beyond the castle each have four encounters before the boss, plus hazards, ledges and tasks along the trail. Drain the tunnels, rescue stranded creatures, ring the tower bell and light the way through the marsh. Some tasks sit on high ledges.
+Every level now has seven or eight encounters before its boss. The Haunted Castle has seven fights on the way to the Zombie, and the six post-castle levels each have seven fights, two camps and three objectives before the boss. Drain both sections of the tunnels, rescue stranded creatures, ring the tower bell and light the way through the marsh. Some tasks sit on high ledges. Defeat the boss to unlock the next level.
 
-Lantern camps restore your 15 hearts and save your progress for the current attempt. When a new post-castle level unlocks, the title screen can resume from that level on the same browser. Earlier unlocks still work. Expanded-route records are timed separately from the original castle record.
+Double-jump above an enemy, then hold Down to plunge. A clean hit from above deals six hearts of damage once and bounces you clear. The dive uses the bunny’s dagger even while another weapon is equipped.
+
+Lantern camps restore your 15 hearts and save your progress for the current attempt. When a new post-castle level unlocks, the title screen can resume from that level on the same browser. Earlier unlocks still work. The longer missions have their own completion times. The original castle record can still unlock the post-castle route.
 
 ## Controls
 
@@ -29,6 +31,7 @@ Lantern camps restore your 15 hearts and save your progress for the current atte
 | Jump | Up arrow or W |
 | Double-jump | Tap Up or W a second time while airborne |
 | Duck | Down arrow or S |
+| Downward stab | Double-jump above an enemy, then hold Down or S |
 | Dodge | Shift |
 | Attack | Space |
 | Cycle weapons | Q |
@@ -36,7 +39,7 @@ Lantern camps restore your 15 hearts and save your progress for the current atte
 | Help a creature or use an object | E |
 | Pause | Escape |
 
-On touchscreens, tap **Jump** twice to double-jump and use **Help / Use** to interact. Walk over a weapon to equip it. On a results screen, click or tap a choice, or use Tab to select a button and press Enter.
+On touchscreens, tap **Jump** twice and hold **Duck** to stab downward. Use **Help / Use** to interact. Walk over a weapon to equip it. On a results screen, click or tap a choice, or use Tab to select a button and press Enter.
 
 | Weapon | Hearts of damage | Seconds between attacks |
 | --- | ---: | ---: |

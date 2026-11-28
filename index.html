@@ -85,7 +85,7 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
     <div><button data-action="jump">Jump</button><button data-action="dodge">Dodge</button><button data-action="attack">Attack</button><button data-action="swap">Swap</button><button data-action="interact" id="touch-interact" hidden>Help / Use</button></div>
   </div>
   <div class="controls" aria-label="Keyboard controls">
-    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump / double-jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Cycle weapons</span><span><kbd>1–5</kbd> Select weapon</span><span><kbd>E</kbd> Help / use</span><span><kbd>Esc</kbd> Pause</span>
+    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump / double-jump</span><span><kbd>↓</kbd> Duck / hold after double-jump to stab</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Cycle weapons</span><span><kbd>1–5</kbd> Select weapon</span><span><kbd>E</kbd> Help / use</span><span><kbd>Esc</kbd> Pause</span>
   </div>
 </main>
 <script>
@@ -119,57 +119,70 @@ const creatures = {
 };
 const ledge = (x,height) => ({ x, height, width:136 });
 const route = details => ({
-  ...details, exit:4210, camp:2100,
-  ledges:[ledge(815,105),ledge(1860,138),ledge(2670,102),ledge(3540,94)],
+  ...details, exit:6980,
+  camps:[{ x:2670,after:3 },{ x:5840,after:7 }],
+  ledges:[ledge(815,105),ledge(1860,138),ledge(2670,102),ledge(3540,94),ledge(4180,122),ledge(5140,138),ledge(6035,112)],
   fights:[...details.enemies,details.boss].map((entry,index) => ({
-    x:[630,1440,2330,3060,3850][index],
+    x:[630,1440,2330,3060,3850,4700,5540,6640][index],
     type:entry === 'tree' ? 'sapling' : entry,
     ambush:entry === 'tree',
   })),
-  hazards:[360,505,1050,1220,1750,1950,2560,2800,3290,3450].map((x,index) => ({ x, offset:(index*1.07)%3.2 })),
+  hazards:[360,505,1050,1220,1750,1950,2560,2800,3290,3450,4050,4520,4970,5320,5730,6220].map((x,index) => ({
+    x, offset:(index*1.07)%3.2,
+  })),
 });
 const chapters = [
   route({ name:'Flooded Tunnels', intro:'Under the castle, a mole calls for help.',
     hint:'Watch for bubbling pipes. Open the sluice and look for the lost mole.',
-    terrain:'water', art:'cave', objective:'Sluice & rescue', enemies:['wolf','fox','bunny','wolf'], boss:'eel',
+    terrain:'water', art:'cave', objective:'Sluice & rescue', enemies:['wolf','fox','bunny','wolf','fox','bunny','wolf'], boss:'eel',
     palette:['#142b36','#3c6967','#233f4b','#1a2f35','#76cece'],
-    objects:[{ x:1090,type:'wheel',prompt:'Open the sluice' },{ x:3360,type:'mole',prompt:'Free the trapped mole' }] }),
+    objects:[{ x:1090,type:'wheel',prompt:'Open the sluice' },{ x:5190,y:138,type:'wheel',prompt:'Open the upper sluice' },{ x:6080,type:'mole',prompt:'Free the trapped mole' }] }),
   route({ name:'Hollow Canopy', intro:'The mole opens a path into the treetops. Two owlets are stranded there.',
     hint:'Duck under bats and watch the branches. Double-jump to the high owlet.',
-    terrain:'bat', art:'trees', objective:'Owlets helped', enemies:['tree','fox','tree','wolf'], boss:'owl',
+    terrain:'bat', art:'trees', objective:'Nest rescue', enemies:['tree','fox','tree','wolf','tree','bunny','tree'], boss:'owl',
     palette:['#252945','#66648b','#373651','#2c2945','#d9b4ff'],
-    objects:[{ x:866,y:105,type:'owlet',prompt:'Help the first owlet' },{ x:3380,type:'owlet',prompt:'Help the second owlet' }] }),
+    objects:[{ x:866,y:105,type:'owlet',prompt:'Help the first owlet' },{ x:5188,y:138,type:'owlet',prompt:'Help the second owlet' },{ x:6090,type:'lantern',prompt:'Light the way to the nest' }] }),
   route({ name:'Bell Tower', intro:'The tower bell can reveal where the curse began.',
     hint:'Move away from the warning rings. Wind the bell chain, then face the Keeper.',
-    terrain:'stone', art:'tower', objective:'Bell mechanism', enemies:['wolf','bunny','fox','wolf'], boss:'keeper',
+    terrain:'stone', art:'tower', objective:'Bell mechanism', enemies:['wolf','bunny','fox','wolf','bunny','wolf','bunny'], boss:'keeper',
     palette:['#342b39','#80604f','#4b3c48','#31283a','#ffcc86'],
-    objects:[{ x:1915,y:138,type:'wheel',prompt:'Wind the bell chain' },{ x:4070,type:'bell',prompt:'Ring the tower bell',afterBoss:true }] }),
+    objects:[{ x:1915,y:138,type:'wheel',prompt:'Wind the bell chain' },{ x:4250,type:'wheel',prompt:'Release the tower lock' },{ x:6110,type:'bell',prompt:'Ring the tower bell' }] }),
   route({ name:'Lantern Marsh', intro:'The bell reveals a drowned road into the marsh. Guide the lost fireflies back to their lanterns.',
-    hint:'Dodge the water spouts and tree ambushes. Two lanterns light the way to Bog Tusk.',
-    terrain:'water', art:'trees', objective:'Lanterns lit', enemies:['tree','bunny','tree','wolf'], boss:'boar',
+    hint:'Dodge the water spouts and tree ambushes. Three lanterns light the way to Bog Tusk.',
+    terrain:'water', art:'trees', objective:'Lanterns lit', enemies:['tree','bunny','tree','wolf','fox','tree','bunny'], boss:'boar',
     palette:['#1a2d38','#64734d','#344f49','#1b353a','#f1d886'],
-    objects:[{ x:869,y:105,type:'lantern',prompt:'Light the high lantern' },{ x:3360,type:'lantern',prompt:'Light the marsh lantern' }] }),
+    objects:[{ x:869,y:105,type:'lantern',prompt:'Light the high lantern' },{ x:4218,y:122,type:'lantern',prompt:'Light the marsh lantern' },{ x:6090,type:'lantern',prompt:'Light the last lantern' }] }),
   route({ name:'Frostfall Cliffs', intro:'Beyond the marsh, a snow hare has lost the trail in the ice.',
     hint:'Watch for falling ice. Mark the cliff trail and help the snow hare.',
-    terrain:'stone', art:'cave', objective:'Trail & rescue', enemies:['fox','wolf','bunny','fox'], boss:'sentinel',
+    terrain:'stone', art:'cave', objective:'Trail & rescue', enemies:['fox','wolf','bunny','fox','wolf','bunny','wolf'], boss:'sentinel',
     palette:['#22374e','#7399a7','#40596e','#24374e','#bce5fc'],
-    objects:[{ x:1915,y:138,type:'lantern',prompt:'Light the trail beacon' },{ x:3360,type:'hare',prompt:'Guide the snow hare' }] }),
+    objects:[{ x:1915,y:138,type:'lantern',prompt:'Light the trail beacon' },{ x:5180,y:138,type:'lantern',prompt:'Light the upper beacon' },{ x:6100,type:'hare',prompt:'Guide the snow hare' }] }),
   route({ name:'Heartwood', intro:'The trail reaches the oldest tree. The curse is rooted inside.',
     hint:'Look up for ambushes. Free the trapped fox and reach the Hollow Heart.',
-    terrain:'bat', art:'trees', objective:'Creatures freed', enemies:['tree','wolf','tree','bunny'], boss:'heart',
+    terrain:'bat', art:'trees', objective:'Creatures freed', enemies:['tree','wolf','tree','bunny','tree','wolf','tree'], boss:'heart',
     palette:['#282239','#846076','#50364e','#2c2537','#ffb7db'],
-    objects:[{ x:1915,y:138,type:'hare',prompt:'Free the trapped fox' }] }),
+    objects:[{ x:1915,y:138,type:'hare',prompt:'Free the trapped fox' },{ x:4220,y:122,type:'lantern',prompt:'Light the root lantern' },{ x:6110,type:'wheel',prompt:'Open the Heartwood gate' }] }),
 ];
-const castleRoute = { exit:2790, camp:1380, ledges:[ledge(870,105),ledge(1710,125),ledge(2300,112)],
-  fights:[{x:580,type:'wolf'},{x:1140,type:'bunny'},{x:1810,type:'wolf'},{x:2550,type:'zombie'}] };
-const encounters = ['fox','wolf','bunny','fox','wolf','fox','bunny','wolf','bunny','fox','wolf','bunny','wolf'];
-const forestBosses = [{after:4,type:'stag'},{after:8,type:'thorn'},{after:13,type:'warden'}];
-const trailSpacing = 530;
+const castleRoute = {
+  exit:6390, terrain:'stone', camps:[{x:2380,after:3},{x:5440,after:7}],
+  ledges:[ledge(870,105),ledge(1710,125),ledge(2880,105),ledge(4055,138),ledge(5360,112)],
+  fights:['wolf','bunny','wolf','fox','bunny','wolf','bunny','zombie'].map((type,index) => ({
+    x:[580,1140,1840,2650,3410,4240,4990,6100][index], type,
+  })),
+  hazards:[940,1550,2190,2990,3670,4630,5250,5770].map((x,index) => ({ x,offset:index*.83 })),
+};
+const encounters = [
+  'fox','wolf','bunny','fox','wolf','fox','bunny',
+  'wolf','bunny','fox','wolf','bunny','fox','wolf',
+  'bunny','wolf','fox','bunny','wolf','bunny','fox','wolf',
+];
+const forestBosses = [{after:7,type:'stag'},{after:14,type:'thorn'},{after:encounters.length,type:'warden'}];
+const trailSpacing = 560;
 const encounterX = index => 790 + index * trailSpacing;
-const forestBossX = after => encounterX(after-1)+385;
+const forestBossX = after => encounterX(after-1)+410;
 const caches = [{ x:290, weapon:'axe' }, { x:500, weapon:'poison' }];
-const camps = forestBosses.map(({after}) => ({ after, x:encounterX(after-1)+145 }));
-const thorns = [2,3,5,6,9,10,11,12].map(index => encounterX(index)-225);
+const camps = [3,7,10,14,18,22].map(after => ({ after, x:encounterX(after-1)+150 }));
+const thorns = encounters.flatMap((_,index) => index >= 2 && index%3 !== 1 ? [encounterX(index)-245] : []);
 const forestLedges = encounters.map((_,index) => ledge(encounterX(index)+128,index%2 ? 94 : 112));
 const stages = [
   { name:'Moonlit Woods', sky:['#152a30','#738b6c'], trees:['#476350','#2d4e40','#203a32'], trail:['#4e6041','#202c24'], light:'#ffec85' },
@@ -192,25 +205,26 @@ const pressed = new Set();
 const pointers = new Map();
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const ground = 339;
-const forestEdge = forestBossX(13)+236;
+const diveDamage = 6;
+const forestEdge = forestBossX(encounters.length)+236;
 byId('progress-path').innerHTML = encounters.map((_, index) =>
   camps.some(camp => camp.after === index + 1) ? '<i class="camp"></i>' : '<i></i>').join('');
 let width = 1040;
 let mode = 'title';
 let player, enemy, pickups, projectiles, particles, kills, camera, lair, hintTime, shake, elapsed;
 let labels, waves, checkpoint, retries, arenaTime, audio, bestTime, warnedThorns;
-let chapter = -1, chapterTime, helped, champion, nextChapter, trailSave, fullBest, resumed;
-let fightIndex, forestBossCount, middleCamp, expandedCastleBest;
+let chapter = -1, chapterTime, helped, nextChapter, trailSave, fullBest, resumed;
+let fightIndex, forestBossCount, routeCamp, expandedCastleBest;
 try { bestTime = Number(localStorage.getItem('forest-murder-best-time')) || 0; } catch {}
 try {
-  expandedCastleBest = Number(localStorage.getItem('forest-murder-expanded-castle-time')) || 0;
-  fullBest = Number(localStorage.getItem('forest-murder-expanded-time')) || 0;
+  expandedCastleBest = Number(localStorage.getItem('forest-murder-long-mission-castle-time')) || 0;
+  fullBest = Number(localStorage.getItem('forest-murder-long-mission-time')) || 0;
   const saved = JSON.parse(localStorage.getItem('forest-murder-chapter'));
   if (Number.isInteger(saved?.index) && chapters[saved.index] && Array.isArray(saved.inventory) &&
       saved.inventory.length && saved.inventory.every(key => Object.hasOwn(weapons,key)) &&
       Number.isInteger(saved.slot) && saved.inventory[saved.slot]) trailSave = saved;
 } catch {}
-if (!trailSave && bestTime) trailSave = { index:0, inventory:Object.keys(weapons), slot:2 };
+if (!trailSave && (bestTime || expandedCastleBest)) trailSave = { index:0, inventory:Object.keys(weapons), slot:2 };
 
 function chime(cue) {
   if (!audio || byId('sound').getAttribute('aria-pressed') !== 'true') return;
@@ -253,7 +267,7 @@ function clockText(seconds) {
 }
 
 function freshRun() {
-  player = { x:105, y:0, vy:0, face:1, hearts:15, inventory:['dagger'], slot:0, jumps:0, platform:null, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, duck:false, moving:false };
+  player = { x:105, y:0, vy:0, face:1, hearts:15, inventory:['dagger'], slot:0, jumps:0, diving:false, diveReady:false, platform:null, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, duck:false, moving:false };
   enemy = null;
   pickups = caches.map(item => ({ ...item }));
   clearEffects();
@@ -264,13 +278,14 @@ function freshRun() {
   chapter = -1;
   nextChapter = null;
   helped = new Set();
-  champion = resumed = middleCamp = false;
+  resumed = false;
+  routeCamp = 0;
   fightIndex = forestBossCount = 0;
   updateRecord();
 }
 
 function saveCheckpoint() {
-  checkpoint = { x:player.x, kills, lair, chapter, fightIndex, forestBossCount, middleCamp, helped:[...helped], inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
+  checkpoint = { x:player.x, kills, lair, chapter, fightIndex, forestBossCount, routeCamp, helped:[...helped], inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
 }
 
 function restoreCheckpoint() {
@@ -282,11 +297,10 @@ function restoreCheckpoint() {
   chapter = saved.chapter;
   chapterTime = 0;
   helped = new Set(saved.helped);
-  ({fightIndex,forestBossCount,middleCamp} = saved);
-  champion = false;
+  ({fightIndex,forestBossCount,routeCamp} = saved);
   pickups = saved.pickups.map(item => ({ ...item }));
   Object.assign(player,{ x:saved.x, inventory:[...saved.inventory], slot:saved.slot, hearts:15,
-    y:0, vy:0, jumps:0, platform:null, face:1, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:.4, duck:false, moving:false });
+    y:0, vy:0, jumps:0, diving:false, diveReady:false, platform:null, face:1, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:.4, duck:false, moving:false });
   camera = Math.max(0,player.x-width*.33);
   retries++;
   play();
@@ -346,7 +360,7 @@ function startFresh() {
   clearInput();
   freshRun();
   play();
-  showHint('Head right to collect weapons. Tap Jump again in the air to reach higher ledges.', 5);
+  showHint('Head right. Double-jump for high ledges or hold Down after the second jump to dive-stab.',5);
 }
 
 function pause() {
@@ -364,13 +378,13 @@ function finish(won) {
   if (won) {
     if (!resumed && !retries && (!fullBest || arenaTime < fullBest)) {
       fullBest = arenaTime;
-      try { localStorage.setItem('forest-murder-expanded-time', String(fullBest)); } catch {}
+      try { localStorage.setItem('forest-murder-long-mission-time', String(fullBest)); } catch {}
     }
     chime('victory');
   }
   const saved = chapters[chapter];
   const clearText = `The Hollow Heart fell, the curse lifted and the forest is safe. ${resumed ? 'Chapters played' : 'Adventure'} cleared in ${clockText(arenaTime)}.`;
-  const lostText = saved ? `Try ${saved.name} again from ${middleCamp ? 'the lantern camp' : 'the entrance'}.` : lair ? 'Try the castle again from the last checkpoint.' : `You defeated ${kills} of 13 forest creatures.`;
+  const lostText = saved ? `Try ${saved.name} again from ${routeCamp ? 'the lantern camp' : 'the entrance'}.` : lair ? 'Try the castle again from the last checkpoint.' : `You defeated ${kills} of ${encounters.length} forest creatures.`;
   showOverlay(won ? 'Adventure complete' : 'Run ended', won ? 'The forest is free!' : 'The forest wins',
     won ? clearText : lostText, won || !checkpoint ? 'Play again' : saved ? 'Retry level' : lair ? 'Retry castle' : 'Retry from camp');
 }
@@ -391,13 +405,12 @@ function enterChapter(index) {
   chapter = index;
   lair = false;
   chapterTime = fightIndex = 0;
-  middleCamp = false;
+  routeCamp = 0;
   helped.clear();
-  champion = false;
   enemy = null;
   pickups = [];
   clearEffects();
-  Object.assign(player,{ x:108, y:0, vy:0, jumps:0, platform:null, face:1, hearts:15, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, moving:false, duck:false });
+  Object.assign(player,{ x:108, y:0, vy:0, jumps:0, diving:false, diveReady:false, platform:null, face:1, hearts:15, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, moving:false, duck:false });
   camera = 0;
   saveCheckpoint();
   play();
@@ -421,7 +434,7 @@ function refreshHud() {
   byId('life').value = player.hearts;
   const level = chapters[chapter];
   byId('chapter').textContent = level?.name || (lair ? 'Haunted Castle' : forestStage().name);
-  const count = level ? `${level.objective} · ${helped.size}/${level.objects.length} · ${fightIndex}/5 fights` : lair ? `${fightIndex}/4 fights` : `${kills}/13 creatures · ${forestBossCount}/3 bosses`;
+  const count = level ? `${level.objective} · ${helped.size}/${level.objects.length} · ${fightIndex}/${level.fights.length} fights` : lair ? `${fightIndex}/${castleRoute.fights.length} fights` : `${kills}/${encounters.length} creatures · ${forestBossCount}/3 bosses`;
   if (byId('count').textContent !== count) byId('count').textContent = count;
   byId('progress-path').hidden = Boolean(level);
   for (const [index, pip] of [...byId('progress-path').children].entries()) pip.classList.toggle('cleared',index < kills);
@@ -452,9 +465,10 @@ function enterCastle() {
   lair = true;
   player.x = 110;
   player.y = player.vy = camera = player.jumps = 0;
+  player.diving = player.diveReady = false;
   player.platform = null;
   chapterTime = fightIndex = 0;
-  middleCamp = false;
+  routeCamp = 0;
   pickups = [];
   clearEffects();
   saveCheckpoint();
@@ -494,7 +508,7 @@ function hurtEnemy(damage, colour) {
     if (target.type === 'zombie') {
       if (!retries && (!expandedCastleBest || arenaTime < expandedCastleBest)) {
         expandedCastleBest = arenaTime;
-        try { localStorage.setItem('forest-murder-expanded-castle-time',String(expandedCastleBest)); } catch {}
+        try { localStorage.setItem('forest-murder-long-mission-castle-time',String(expandedCastleBest)); } catch {}
       }
       refreshHud();
       chapterBreak(0,'Castle cleared!');
@@ -502,7 +516,12 @@ function hurtEnemy(damage, colour) {
     }
     if (currentRoute()) {
       fightIndex++;
-      champion = fightIndex === currentRoute().fights.length;
+      if (target.spec.boss) {
+        refreshHud();
+        if (chapter === chapters.length-1) finish(true);
+        else chapterBreak(chapter+1,`${chapters[chapter].name} cleared!`);
+        return;
+      }
       showHint(`${target.spec.name} defeated. Head right.`,3);
       refreshHud();
       return;
@@ -516,7 +535,7 @@ function hurtEnemy(damage, colour) {
     kills++;
     if (!player.inventory.includes(target.spec.weapon)) pickups.push({ x:target.x, weapon:target.spec.weapon });
     const nextCamp = camps.some(camp => camp.after === kills);
-    showHint(nextCamp ? 'A lantern camp is ahead. Rest before the boss.' : `${target.spec.name} defeated. Keep moving right.`);
+    showHint(nextCamp ? 'A lantern camp is ahead. Rest and restore your hearts.' : `${target.spec.name} defeated. Keep moving right.`);
   }
   refreshHud();
 }
@@ -534,7 +553,7 @@ function hurtPlayer(damage) {
 }
 
 function attack() {
-  if (player.attack > 0) return;
+  if (player.attack > 0 || player.diving) return;
   const key = player.inventory[player.slot];
   const weapon = weapons[key];
   player.attack = weapon.cooldown;
@@ -556,9 +575,12 @@ function act(action) {
   if (action === 'jump' && player.jumps < 2) {
     player.platform = null;
     player.vy = player.jumps++ ? 530 : 408;
-    if (player.jumps === 2) burst(player.x,player.y,'#d8e0b3',6);
+    if (player.jumps === 2) {
+      player.diveReady = true;
+      burst(player.x,player.y,'#d8e0b3',6);
+    }
   }
-  if (action === 'dodge' && player.dodgeWait <= 0) {
+  if (action === 'dodge' && player.dodgeWait <= 0 && !player.diving) {
     player.dodge = .24;
     player.dodgeWait = .85;
   }
@@ -598,18 +620,14 @@ function nearbyObject() {
 function helpNearby() {
   const object = nearbyObject();
   if (!object) return;
-  if (!champion && object.afterBoss) {
-    showHint(`Defeat the ${creatures[chapters[chapter].enemy].name} first.`);
-    return;
-  }
   helped.add(object);
   burst(object.x,(object.y ?? 0)+35,'#f6db93',18);
   chime('camp');
   const messages = {
-    wheel:chapter === 0 ? 'The sluice is open. The water jets have stopped.' : 'The bell mechanism is ready.',
+    wheel:chapter === 0 ? 'Sluice open. The nearby pipes are clear.' : chapter === 2 ? 'The tower mechanism is ready.' : 'The Heartwood gate is open.',
     mole:'The mole is free. The path to the Leviathan is open.',
     owlet:'The owlet is safe.',
-    bell:'The bell sounds. A path opens to the marsh.',
+    bell:'The bell sounds. The Keeper stirs.',
     lantern:'The lantern lights the trail.',
     hare:'Your new friend is safe.',
   };
@@ -622,9 +640,9 @@ function hazardState(hazard) {
   return { warning:time >= 1.35 && time < 2.15, active:time >= 2.15 && time < 2.75, progress:clamp((time-2.15)/.60,0,1) };
 }
 
-function hazardPosition(hazard, state) {
-  if (chapters[chapter].terrain === 'bat') return { x:hazard.x+(state.progress-.5)*156, y:52+Math.abs(state.progress-.5)*76 };
-  if (chapters[chapter].terrain === 'stone') return { x:hazard.x, y:142*(1-state.progress) };
+function hazardPosition(hazard, state, terrain) {
+  if (terrain === 'bat') return { x:hazard.x+(state.progress-.5)*156, y:52+Math.abs(state.progress-.5)*76 };
+  if (terrain === 'stone') return { x:hazard.x, y:142*(1-state.progress) };
   return { x:hazard.x, y:0 };
 }
 
@@ -638,41 +656,36 @@ function restAt(x) {
   refreshHud();
 }
 
+function hazardDrained(hazard) {
+  if (chapter !== 0) return false;
+  const objects = chapters[0].objects;
+  return helped.has(hazard.x < 2600 ? objects[0] : objects[1]);
+}
+
 function updateChapter(dt, level) {
   chapterTime += dt;
-  const drained = chapter === 0 && helped.has(level.objects[0]);
-  if (!drained) {
-    for (const hazard of level.hazards ?? []) {
-      const state = hazardState(hazard);
-      if (!state.active) continue;
-      const { x,y } = hazardPosition(hazard,state);
-      if (Math.abs(player.x-x) > 28) continue;
-      const bodyHeight = player.duck ? 32 : 69;
-      if (level.terrain === 'water' ? player.y < 135 : y <= player.y+bodyHeight && y+17 >= player.y) {
-        hurtPlayer(level.terrain === 'stone' ? 3 : 2);
-      }
-      if (mode !== 'playing') return;
+  for (const hazard of level.hazards ?? []) {
+    if (Math.abs(hazard.x-player.x) > 115 || hazardDrained(hazard)) continue;
+    const state = hazardState(hazard);
+    if (!state.active) continue;
+    const { x,y } = hazardPosition(hazard,state,level.terrain);
+    if (Math.abs(player.x-x) > 28) continue;
+    const bodyHeight = player.duck ? 32 : 69;
+    if (level.terrain === 'water' ? player.y < 135 : y <= player.y+bodyHeight && y+17 >= player.y) {
+      hurtPlayer(level.terrain === 'stone' ? 3 : 2);
     }
+    if (mode !== 'playing') return;
   }
-  if (!enemy && fightIndex >= 2 && !middleCamp && player.x >= level.camp-18) {
-    middleCamp = true;
-    restAt(level.camp);
+  const camp = level.camps[routeCamp];
+  if (!enemy && camp && fightIndex >= camp.after && player.x >= camp.x-18) {
+    routeCamp++;
+    restAt(camp.x);
   }
   const fight = level.fights[fightIndex];
   if (!enemy && fight && player.x >= fight.x-195) {
-    const tasksMissing = fightIndex === level.fights.length-1 && level.objects?.some(object => !object.afterBoss && !helped.has(object));
-    if (!tasksMissing) {
-      if (fight.type === 'zombie' && checkpoint.x < 2300) restAt(2300);
-      spawn(fight.type,fight.x,{ ambush:fight.ambush });
-    } else if (hintTime <= 0) showHint('Finish the marked tasks on the trail to open the boss arena.');
-  }
-  if (!lair && player.x >= level.exit-26) {
-    if (champion && helped.size === level.objects.length) {
-      if (chapter === chapters.length-1) finish(true);
-      else chapterBreak(chapter+1,`${level.name} cleared!`);
-      return;
-    }
-    if (hintTime <= 0) showHint(champion ? 'Finish the marked tasks before leaving.' : 'Defeat the guardian to open the way.');
+    const tasksMissing = fightIndex === level.fights.length-1 && level.objects?.some(object => !helped.has(object));
+    if (!tasksMissing) spawn(fight.type,fight.x,{ ambush:fight.ambush });
+    else if (hintTime <= 0) showHint('Finish the marked tasks on the trail to open the boss arena.');
   }
   const object = nearbyObject();
   const prompt = byId('interact');
@@ -698,10 +711,42 @@ function moveVertically(dt) {
       player.platform = landing ?? null;
       player.y = landing?.height ?? 0;
       player.jumps = player.vy = 0;
+      player.diveReady = false;
       return;
     }
   }
   player.vy -= 1120*dt;
+}
+
+function diveStep(previousX, previousY) {
+  if (!player.diving) return;
+  const target = enemy;
+  const blade = 17;
+  const top = target ? target.y + 62 * target.spec.size : 0;
+  const crossed = target && previousY >= top && player.y-blade <= top;
+  if (crossed) {
+    const span = previousY-player.y+blade;
+    const contactX = previousX+(player.x-previousX)*clamp((previousY-top)/span,0,1);
+    if (Math.abs(contactX-target.x) <= 18+20*target.spec.size) {
+      player.diving = false;
+      player.platform = null;
+      player.y = Math.max(player.y,top+4);
+      player.vy = 212;
+      player.jumps = 2;
+      player.invulnerable = Math.max(player.invulnerable,.24);
+      burst(contactX,top,'#ffd682',22);
+      floating('Dive stab!',contactX,top+23,'#ffe4a8');
+      chime('quake');
+      hurtEnemy(diveDamage,'#ffd682');
+      shake = .23;
+      return;
+    }
+  }
+  if (player.jumps === 0) {
+    player.diving = false;
+    player.attack = Math.max(player.attack,.32);
+    burst(player.x,player.y+4,'#d7c691',12);
+  }
 }
 
 function enemyStep(dt) {
@@ -728,7 +773,7 @@ function enemyStep(dt) {
   }
   const distance = player.x - target.x;
   const range = 45 + target.spec.size * 21;
-  const difficulty = kills / 13;
+  const difficulty = kills / encounters.length;
   target.clock -= dt;
   const windup = byId('windup');
   windup.hidden = target.phase !== 'windup';
@@ -782,15 +827,25 @@ function update(dt) {
   shake -= dt;
   if (hintTime <= 0) byId('hint').hidden = true;
   const direction = Number(held('right')) - Number(held('left'));
+  if (held('duck') && player.diveReady && player.y >= 34 && player.dodge <= 0) {
+    player.diveReady = false;
+    player.diving = true;
+    player.vy = -1000;
+    player.attack = Math.max(player.attack,.5);
+    chime('swing');
+  }
   if (direction && player.dodge <= 0) player.face = direction;
   player.duck = held('duck') && player.jumps === 0 && player.dodge <= 0;
-  const speed = player.dodge > 0 ? player.face * 500 : direction * (player.duck ? 88 : 248);
+  const speed = player.dodge > 0 ? player.face * 500 : direction * (player.diving ? 174 : player.duck ? 88 : 248);
   player.moving = speed !== 0;
   const level = currentRoute();
   const fight = level?.fights[fightIndex];
   const edge = level ? Math.min(level.exit,fight ? fight.x+295 : level.exit) : forestEdge+60;
+  const {x:previousX,y:previousY} = player;
   player.x = clamp(player.x + speed * dt,32,edge);
   moveVertically(dt);
+  diveStep(previousX,previousY);
+  if (mode !== 'playing') return;
   camera = Math.max(0, player.x - width * .33);
   if (chapter < 0 && !lair && !warnedThorns && thorns[0]-player.x < 110) {
     warnedThorns = true;
@@ -822,7 +877,7 @@ function update(dt) {
       const x = forestBossX(kills);
       if (player.x >= x-184) spawn(boss.type,x);
     } else if (!camp && kills < encounters.length && player.x >= encounterX(kills)-196) {
-      spawn(encounters[kills],encounterX(kills),{ ambush:[2,5,8,11].includes(kills) });
+      spawn(encounters[kills],encounterX(kills),{ ambush:kills >= 2 && kills%3 === 2 });
     } else if (kills === encounters.length && player.x >= forestEdge) enterCastle();
   }
   if (held('attack')) attack();
@@ -927,13 +982,11 @@ function chapterScenery(level) {
   }
 }
 
-function drawChapterObjects() {
-  const level = chapters[chapter];
-  const accent = level.palette[4];
-  const drained = chapter === 0 && helped.has(level.objects[0]);
+function drawRouteHazards(level) {
   for (const hazard of level.hazards) {
+    const drained = hazardDrained(hazard);
     const state = hazardState(hazard);
-    const position = hazardPosition(hazard,state);
+    const position = hazardPosition(hazard,state,level.terrain);
     const x = position.x-camera;
     if (x < -80 || x > width+80) continue;
     const centre = hazard.x-camera;
@@ -962,6 +1015,11 @@ function drawChapterObjects() {
       shape('#a8979d',[[x-16,y+8],[x-18,y-7],[x-8,y-15],[x+12,y-12],[x+19,y+7],[x+9,y+12]],'#533d4b');
     }
   }
+}
+
+function drawChapterObjects() {
+  const level = chapters[chapter];
+  const accent = level.palette[4];
   for (const object of level.objects) {
     const x = object.x-camera;
     if (x < -55 || x > width+55) continue;
@@ -1008,7 +1066,7 @@ function drawChapterObjects() {
   {
     const x = level.exit-camera;
     box(x-34,ground-81,68,81,accent+'70',[33,33,0,0]);
-    box(x-27,ground-73,54,73,champion && helped.size === level.objects.length ? '#5f916b' : '#241f33',[27,27,0,0]);
+    box(x-27,ground-73,54,73,enemy === null && fightIndex === level.fights.length ? '#5f916b' : '#241f33',[27,27,0,0]);
   }
 }
 
@@ -1277,8 +1335,12 @@ function actor(x, y, face, type, active) {
   }
   const key = type === 'hero' ? active.inventory[active.slot] : spec.weapon;
   const swinging = active.slash > 0 || active.phase === 'strike';
-  if (key) drawWeapon(key,23,-18,swinging ? 1.45 : active.phase === 'windup' ? -.58 : .34);
-  if (swinging && key !== 'poison') {
+  if (type === 'hero' && active.diving) {
+    shape('#f7d89566',[[3,-2],[8,-74],[16,-84],[29,-24],[24,5]]);
+    box(14,-65,3,40,'#ffeec199',1);
+    drawWeapon('dagger',17,-12,Math.PI);
+  } else if (key) drawWeapon(key,23,-18,swinging ? 1.45 : active.phase === 'windup' ? -.58 : .34);
+  if (swinging && key !== 'poison' && !active.diving) {
     ctx.beginPath();
     ctx.arc(19,-19,38,-1.14,.64);
     ctx.lineWidth = 3;
@@ -1308,15 +1370,16 @@ function render() {
   if (chapter >= 0) {
     chapterScenery(chapters[chapter]);
     drawLedges();
+    drawRouteHazards(chapters[chapter]);
     drawChapterObjects();
   } else {
     scenery();
-    if (!lair) drawTrailObjects();
+    if (lair) drawRouteHazards(castleRoute);
+    else drawTrailObjects();
     if (mode !== 'title') drawLedges();
   }
   const route = currentRoute();
-  if (route) drawCamp(route.camp);
-  if (lair) drawCamp(2300);
+  if (route) for (const camp of route.camps) drawCamp(camp.x);
   drawAmbushTree();
   ctx.save();
   if (shake > 0) ctx.translate(Math.sin(shake * 146) * shake * 15,0);
