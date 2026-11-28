@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141d19">
+<title>The Forest Murder</title>
+<style>
+:root { color-scheme: dark; --paper:#f4e8cc; --muted:#c2bfab; --ink:#141d19; --line:#ffffff26; --gold:#f7c779; --rust:#f79772; }
+* { box-sizing:border-box; }
+body { margin:0; background:radial-gradient(ellipse at top,#26372b,#111916 66%); color:var(--paper); font:15px/1.5 system-ui,sans-serif; }
+main { width:min(1100px,100% - 36px); margin:30px auto; }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; }
+header strong { font:700 clamp(18px,3vw,25px) Georgia,serif; }
+.brand { display:flex; align-items:center; gap:10px; }
+.mark { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#344a38; color:var(--gold); }
+button { font:inherit; font-weight:700; color:var(--paper); background:#29392d; border:1px solid var(--line); border-radius:9px; min-height:42px; padding:7px 14px; cursor:pointer; }
+button:hover { background:#3b503e; }
+button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.stage { position:relative; isolation:isolate; overflow:hidden; border:1px solid #6d775788; border-radius:20px; background:#1d352c; box-shadow:0 24px 85px #0007; }
+canvas { display:block; width:100%; height:clamp(350px,53vw,570px); }
+.hud { position:absolute; inset:15px 15px auto; display:grid; grid-template-columns:1fr auto 1fr; gap:10px; pointer-events:none; }
+.hud > div { padding:7px 11px; background:#141b18e8; border:1px solid var(--line); border-radius:10px; width:fit-content; }
+.hud > :last-child { justify-self:end; text-align:right; }
+.hud b { display:block; }
+.hud small { color:var(--muted); }
+#hearts { color:#ff9c8e; }
+progress { display:block; width:min(140px,25vw); height:8px; accent-color:#ed887e; }
+#enemy { position:absolute; top:86px; left:50%; transform:translateX(-50%); width:max-content; text-align:center; padding:6px 13px; background:#231d25eb; border:1px solid var(--line); border-radius:10px; }
+#enemy progress { width:100%; }
+#hint { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); margin:0; width:max-content; max-width:calc(100% - 24px); text-align:center; color:var(--paper); background:#15201deb; border:1px solid var(--line); border-radius:10px; padding:6px 13px; pointer-events:none; }
+.overlay { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(90deg,#111e1ae8 0%,#111e1ab7 45%,#111e1a10 100%); padding:24px clamp(20px,7vw,76px); }
+.panel { width:100%; }
+.kicker { color:var(--gold); letter-spacing:.17em; font-size:12px; font-weight:800; text-transform:uppercase; }
+h1 { margin:6px 0 10px; font:700 clamp(42px,8vw,100px)/.92 Georgia,serif; letter-spacing:-.064em; text-shadow:0 4px #101915; }
+.panel p { max-width:35ch; color:#f2ead6; margin:0 0 20px; font-size:clamp(14px,2vw,17px); }
+.primary { background:var(--gold); color:#281e13; padding:9px 22px; min-height:47px; border-color:transparent; }
+.primary:hover { background:#ffda9d; }
+[hidden] { display:none !important; }
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; padding:16px 0 12px; color:var(--muted); }
+.controls span { white-space:nowrap; }
+kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; text-align:center; background:#26342b; border:1px solid var(--line); border-radius:5px; color:var(--paper); font-size:12px; }
+.touch { display:none; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:12px; touch-action:none; user-select:none; }
+.touch div { display:flex; flex-wrap:wrap; gap:6px; }
+.touch button { min-width:45px; padding-inline:9px; }
+@media (any-pointer:coarse) { .touch { display:flex; } .controls { display:none; } }
+@media (max-width:600px) { main { width:calc(100% - 20px); margin:13px auto; } .stage { border-radius:13px; } .hud { inset:8px 8px auto; gap:4px; font-size:13px; } .hud > div { padding:4px 6px; } #enemy { top:66px; } .overlay { background:linear-gradient(90deg,#111e1ae8,#111e1a40); } }
+</style>
+</head>
+<body>
+<main>
+  <header><div class="brand"><span class="mark" aria-hidden="true">✦</span><strong>The Forest Murder</strong></div><button id="pause" type="button" hidden>Pause</button></header>
+  <section class="stage" aria-label="The Forest Murder game">
+    <canvas id="scene" aria-label="Side-scrolling cartoon forest and castle"></canvas>
+    <div id="hud" class="hud" hidden>
+      <div><b id="hearts"></b><progress id="life" aria-label="Bunny hearts" max="15" value="15"></progress></div>
+      <div><b id="chapter"></b><small id="count" aria-live="polite"></small></div>
+      <div><b id="weapon"></b><small id="power"></small></div>
+    </div>
+    <div id="enemy" hidden><b id="enemyName"></b><progress id="enemyLife" aria-label="Enemy hearts"></progress></div>
+    <p id="hint" role="status" hidden></p>
+    <div id="overlay" class="overlay">
+      <div class="panel">
+        <div id="kicker" class="kicker">An adventure after dark</div>
+        <h1 id="title">The Forest<br>Murder</h1>
+        <p id="description">A small bunny, five weapons and thirteen creatures between you and a duel in the haunted castle.</p>
+        <button id="start" type="button" class="primary">Enter the forest</button>
+      </div>
+    </div>
+  </section>
+  <div class="touch" aria-label="Touch controls">
+    <div><button data-action="left" aria-label="Move left">◀</button><button data-action="right" aria-label="Move right">▶</button><button data-action="duck">Duck</button></div>
+    <div><button data-action="jump">Jump</button><button data-action="dodge">Dodge</button><button data-action="attack">Attack</button><button data-action="swap">Swap</button></div>
+  </div>
+  <div class="controls" aria-label="Keyboard controls">
+    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Swap weapon</span><span><kbd>Esc</kbd> Pause</span>
+  </div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const canvas = byId('scene');
+const ctx = canvas.getContext('2d');
+const weapons = {
+  dagger: { name:'Dagger', damage:1, reach:52, cooldown:.23, colour:'#c8dce4' },
+  axe: { name:'Axe', damage:1, reach:72, cooldown:.27, colour:'#edc485' },
+  sword: { name:'Sword', damage:3, reach:83, cooldown:.50, colour:'#b5dfeb' },
+  chainsaw: { name:'Chainsaw', damage:2, reach:68, cooldown:.29, colour:'#ffa183' },
+  poison: { name:'Poison', damage:2, reach:225, cooldown:.65, colour:'#b8ee8e' },
+};
+const creatures = {
+  fox: { name:'Fox', hearts:5, weapon:'sword', pace:111, size:1.03, colour:'#df804e', moves:['high','low'] },
+  wolf: { name:'Wolf', hearts:7, weapon:'axe', pace:122, size:1.17, colour:'#8a9fb4', moves:['low','high'] },
+  bunny: { name:'Big Bunny', hearts:9, weapon:'chainsaw', pace:100, size:1.40, colour:'#ae83ab', moves:['lunge','low'] },
+  zombie: { name:'Castle Zombie', hearts:20, pace:112, size:2.18, colour:'#98b883', moves:['high','low','lunge'] },
+};
+const encounters = ['fox','wolf','bunny','fox','wolf','fox','bunny','wolf','bunny','fox','wolf','bunny','wolf'];
+const caches = [{ x:290, weapon:'axe' }, { x:500, weapon:'poison' }];
+const castleDoor = 455;
+const pressed = new Set();
+const pointers = new Map();
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const ground = 339;
+const forestEdge = 540 + encounters.length * 385;
+let width = 1040;
+let mode = 'title';
+let player, enemy, pickups, projectiles, particles, kills, camera, lair, hintTime, shake, elapsed;
+
+function freshRun() {
+  player = { x:105, y:0, vy:0, face:1, hearts:15, inventory:['dagger'], slot:0, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, duck:false };
+  enemy = null;
+  pickups = caches.map(item => ({ ...item }));
+  projectiles = [];
+  particles = [];
+  kills = camera = hintTime = shake = elapsed = 0;
+  lair = false;
+}
+
+function showHint(message, seconds = 3) {
+  byId('hint').textContent = message;
+  byId('hint').hidden = false;
+  hintTime = seconds;
+}
+
+function showOverlay(kicker, title, description, button) {
+  byId('kicker').textContent = kicker;
+  byId('title').textContent = title;
+  byId('description').textContent = description;
+  byId('start').textContent = button;
+  byId('overlay').hidden = false;
+  byId('start').focus({ preventScroll:true });
+}
+
+function play() {
+  mode = 'playing';
+  byId('overlay').hidden = true;
+  byId('hud').hidden = false;
+  byId('pause').hidden = false;
+  byId('start').blur();
+  refreshHud();
+}
+
+function begin() {
+  if (mode === 'paused') { play(); return; }
+  freshRun();
+  play();
+  showHint('Head right. Walk over weapons to collect them.', 5);
+}
+
+function pause() {
+  keyCodes.clear();
+  pressed.clear();
+  pointers.clear();
+  if (mode === 'paused') { play(); return; }
+  if (mode !== 'playing') return;
+  mode = 'paused';
+  showOverlay(lair ? 'The haunted castle' : 'The moonlit woods', 'Paused', 'Your bunny is safe while the game is paused.', 'Resume');
+}
+
+function finish(won) {
+  mode = won ? 'won' : 'lost';
+  byId('hint').hidden = true;
+  byId('pause').hidden = true;
+  showOverlay(won ? 'Duel won' : 'Run ended', won ? 'Castle cleared!' : 'The forest wins',
+    won ? 'You defeated all thirteen creatures and the Castle Zombie.' : `You defeated ${kills} of 13 forest creatures. Ready for another run?`, 'Play again');
+}
+
+function refreshHud() {
+  const current = weapons[player.inventory[player.slot]];
+  byId('hearts').textContent = `♥ ${player.hearts} / 15`;
+  byId('life').value = player.hearts;
+  byId('chapter').textContent = lair ? 'The haunted castle' : 'The forest';
+  byId('count').textContent = lair ? 'Zombie duel' : `${kills} / 13 defeated`;
+  byId('weapon').textContent = current.name;
+  byId('power').textContent = `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
+  byId('enemy').hidden = !enemy;
+  if (enemy) {
+    byId('enemyName').textContent = `${enemy.spec.name} · ${enemy.hearts} / ${enemy.spec.hearts} ♥`;
+    byId('enemyLife').max = enemy.spec.hearts;
+    byId('enemyLife').value = enemy.hearts;
+  }
+}
+
+function spawn(type, x) {
+  enemy = { type, spec:creatures[type], x, face:-1, hearts:creatures[type].hearts, phase:'approach', clock:0, moveIndex:0, move:'low', flash:0 };
+  refreshHud();
+}
+
+function enterCastle() {
+  lair = true;
+  player.x = 110;
+  player.y = player.vy = camera = 0;
+  pickups = [];
+  particles = [];
+  projectiles = [];
+  spawn('zombie', castleDoor);
+  showHint('The Castle Zombie challenges you to a duel.', 4);
+}
+
+function burst(x, y, colour, count = 9) {
+  for (let index = 0; index < count; index++) {
+    particles.push({ x,y, colour, vx:(Math.random() - .5) * 240, vy:Math.random() * 165, life:.25 + Math.random() * .25 });
+  }
+}
+
+function hurtEnemy(damage, colour) {
+  const target = enemy;
+  target.hearts = Math.max(0, target.hearts - damage);
+  target.flash = .17;
+  burst(target.x, 28 + target.spec.size * 12, colour);
+  if (!target.hearts) {
+    enemy = null;
+    if (target.type === 'zombie') { refreshHud(); finish(true); return; }
+    kills++;
+    if (!player.inventory.includes(target.spec.weapon)) pickups.push({ x:target.x, weapon:target.spec.weapon });
+    showHint(kills === 13 ? 'The path is clear. Head right to enter the castle.' : `${target.spec.name} defeated. Keep moving right.`);
+  }
+  refreshHud();
+}
+
+function hurtPlayer(damage) {
+  if (player.dodge > 0 || player.invulnerable > 0) return;
+  player.hearts = Math.max(0, player.hearts - damage);
+  player.invulnerable = .65;
+  shake = .20;
+  burst(player.x, player.y + 27, '#ff9a8a');
+  refreshHud();
+  if (!player.hearts) finish(false);
+}
+
+function attack() {
+  if (player.attack > 0) return;
+  const key = player.inventory[player.slot];
+  const weapon = weapons[key];
+  player.attack = weapon.cooldown;
+  player.slash = .17;
+  if (key === 'poison') {
+    projectiles.push({ x:player.x + player.face * 24, y:player.y + (player.duck ? 17 : 31), direction:player.face, range:weapon.reach });
+    return;
+  }
+  if (!enemy || player.y > 52 * enemy.spec.size) return;
+  const distance = (enemy.x - player.x) * player.face;
+  if (distance >= -14 && distance <= weapon.reach + 12 * enemy.spec.size) hurtEnemy(weapon.damage, weapon.colour);
+}
+
+function act(action) {
+  if (mode !== 'playing') return;
+  if (action === 'attack') attack();
+  if (action === 'jump' && player.y === 0) player.vy = 408;
+  if (action === 'dodge' && player.dodgeWait <= 0) {
+    player.dodge = .24;
+    player.dodgeWait = .85;
+  }
+  if (action === 'swap') {
+    player.slot = (player.slot + 1) % player.inventory.length;
+    refreshHud();
+  }
+}
+
+function held(action) {
+  return pressed.has(action) || [...pointers.values()].includes(action);
+}
+
+function enemyStep(dt) {
+  const target = enemy;
+  target.flash -= dt;
+  const distance = player.x - target.x;
+  const range = 45 + target.spec.size * 21;
+  const difficulty = kills / 13;
+  target.clock -= dt;
+  if (target.phase === 'approach') {
+    target.face = Math.sign(distance) || target.face;
+    if (Math.abs(distance) > range) target.x += target.face * target.spec.pace * (1 + difficulty * .38) * dt;
+    else {
+      target.phase = 'windup';
+      target.move = target.spec.moves[target.moveIndex++ % target.spec.moves.length];
+      target.clock = target.type === 'zombie' ? .71 : .81 - difficulty * .29;
+      const advice = { high:'High swing! Duck or dodge.', low:'Low sweep! Jump or dodge.', lunge:'Charge! Dodge or jump.' };
+      showHint(advice[target.move], target.clock + .24);
+    }
+  } else if (target.phase === 'windup' && target.clock <= 0) {
+    target.phase = 'strike';
+    target.clock = target.move === 'lunge' ? .21 : .12;
+    target.connected = false;
+  } else if (target.phase === 'strike') {
+    if (target.move === 'lunge') target.x += target.face * 290 * dt;
+    const forwardDistance = (player.x - target.x) * target.face;
+    const avoided = target.move === 'high' ? (player.duck || player.y > 76) : player.y > 24;
+    if (!target.connected && forwardDistance >= -23 && forwardDistance < range + 24 && !avoided) {
+      target.connected = true;
+      hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : weapons[target.spec.weapon].damage);
+    }
+    if (target.clock <= 0) { target.phase = 'recover'; target.clock = .63 - difficulty * .23; }
+  } else if (target.phase === 'recover' && target.clock <= 0) target.phase = 'approach';
+  target.x = Math.max(35, target.x);
+}
+
+function update(dt) {
+  elapsed += dt;
+  for (const timer of ['attack','slash','dodge','dodgeWait','invulnerable']) player[timer] -= dt;
+  hintTime -= dt;
+  shake -= dt;
+  if (hintTime <= 0) byId('hint').hidden = true;
+  const direction = Number(held('right')) - Number(held('left'));
+  if (direction && player.dodge <= 0) player.face = direction;
+  player.duck = held('duck') && player.y === 0 && player.dodge <= 0;
+  const speed = player.dodge > 0 ? player.face * 500 : direction * (player.duck ? 88 : 228);
+  player.x = clamp(player.x + speed * dt, 32, lair ? 1030 : forestEdge + 60);
+  player.y = Math.max(0, player.y + player.vy * dt);
+  player.vy = player.y > 0 ? player.vy - 1120 * dt : 0;
+  camera = Math.max(0, player.x - width * .33);
+  for (const pickup of pickups) {
+    if (Math.abs(pickup.x - player.x) > 27 || player.y > 34) continue;
+    pickup.collected = true;
+    if (player.inventory.includes(pickup.weapon)) continue;
+    player.inventory.push(pickup.weapon);
+    player.slot = player.inventory.length - 1;
+    showHint(`${weapons[pickup.weapon].name} collected. Swap to change weapons.`);
+    refreshHud();
+  }
+  pickups = pickups.filter(pickup => !pickup.collected);
+  if (!lair && !enemy) {
+    const encounterX = 820 + kills * 385;
+    if (kills < encounters.length && player.x >= encounterX - 230) spawn(encounters[kills], encounterX);
+    else if (kills === encounters.length && player.x >= forestEdge) enterCastle();
+  }
+  if (held('attack')) attack();
+  if (mode !== 'playing') return;
+  for (const shot of projectiles) {
+    const previousX = shot.x;
+    shot.x += shot.direction * 470 * dt;
+    shot.range -= 470 * dt;
+    if (enemy && shot.y <= 51 * enemy.spec.size && Math.min(Math.abs(shot.x - enemy.x), Math.abs(previousX - enemy.x)) < 27 * enemy.spec.size) {
+      shot.range = 0;
+      hurtEnemy(weapons.poison.damage, weapons.poison.colour);
+    }
+  }
+  projectiles = projectiles.filter(shot => shot.range > 0);
+  if (enemy && mode === 'playing') enemyStep(dt);
+  for (const particle of particles) {
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy -= 440 * dt;
+    particle.life -= dt;
+  }
+  particles = particles.filter(particle => particle.life > 0);
+}
+
+function ellipse(x, y, rx, ry, colour) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
+function shape(colour, points, edge) {
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.closePath();
+  ctx.fillStyle = colour;
+  ctx.fill();
+  if (edge) { ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+function box(x, y, w, h, colour, radius = 0) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
+function gradient(top, bottom, start = 0, end = 430) {
+  const paint = ctx.createLinearGradient(0,start,0,end);
+  paint.addColorStop(0,top);
+  paint.addColorStop(1,bottom);
+  return paint;
+}
+
+function scenery() {
+  const castle = lair;
+  box(0,0,width,430,castle ? gradient('#211d32','#554253') : gradient('#152a30','#738b6c'));
+  const moon = width * .77;
+  ellipse(moon,102,68,68,castle ? '#e5ae7c17' : '#e5e4a421');
+  ellipse(moon,102,49,49,castle ? '#eeb98e' : '#e6e4b1');
+  ellipse(moon + 17,84,8,5,'#68645f25');
+  ellipse(moon - 16,119,11,7,'#68645f25');
+  for (let n = 0; n < 45; n++) {
+    const x = ((n * 137.21 - camera * .08) % width + width) % width;
+    ellipse(x,19 + (n * 53 % 260),n % 6 === 0 ? 1.6 : .8,.9,n % 3 ? '#f2dea479' : '#c2e4c273');
+  }
+  if (castle) {
+    const left = 20 - camera * .8;
+    box(left,181,1140,190,'#2c2939');
+    for (let n = 0; n < 25; n++) box(left + n * 47,164,25,24,'#2c2939');
+    for (const offset of [60,570,1000]) {
+      const x = left + offset;
+      box(x,118,103,236,'#373044');
+      for (let n = 0; n < 3; n++) box(x + n * 39,104,25,23,'#373044');
+      box(x + 40,149,20,46,'#191827',[10,10,0,0]);
+      box(x + 45,156,10,34,'#b7745e');
+    }
+    for (let row = 0; row < 8; row++) {
+      for (let n = 0; n < 28; n++) box(left + n * 41 + row % 2 * 20,202 + row * 17,34,12,'#ffffff08',2);
+    }
+    box(left + 267,204,155,150,'#655060',[76,76,0,0]);
+    box(left + 279,215,131,145,'#191721',[66,66,0,0]);
+    for (let n = 0; n < 6; n++) box(left + 289 + n * 20,250,3,95,'#52404e');
+    for (const x of [left + 240,left + 448,left + 750]) {
+      box(x - 2,264,4,17,'#241c2b');
+      ellipse(x,252,19,23,'#ffa76a20');
+      ellipse(x,253,5,9 + Math.sin(elapsed * 12 + x) * 2,'#f8ae72');
+    }
+  } else {
+    const layers = [{ parallax:.20, gap:79, colour:'#476350', base:318 }, { parallax:.44, gap:104, colour:'#2d4e40', base:330 }, { parallax:.73, gap:145, colour:'#203a32', base:344 }];
+    for (const [index, layer] of layers.entries()) {
+      const start = Math.floor(camera * layer.parallax / layer.gap);
+      for (let n = start - 1; n < start + width / layer.gap + 2; n++) {
+        const x = n * layer.gap - camera * layer.parallax;
+        const h = 123 + ((n + 15) * 43 % 111) + index * 19;
+        const y = layer.base;
+        box(x - 5,y - h * .65,10,h * .65,layer.colour);
+        for (let tier = 0; tier < 3; tier++) {
+          const top = y - h + tier * h / 5;
+          const spread = 26 + tier * 13 + index * 6;
+          shape(layer.colour,[[x,top],[x+spread,top+h*.45],[x+17,top+h*.42],[x-14,top+h*.45],[x-spread,top+h*.43]]);
+        }
+      }
+    }
+    for (let n = 0; n < 23; n++) {
+      const x = ((n * 189.1 - camera * .6 + Math.sin(elapsed * 1.4 + n) * 10) % width + width) % width;
+      const y = 202 + n * 17 % 126 + Math.sin(elapsed * 1.8 + n) * 7;
+      ellipse(x,y,5,5,'#ffec851d');
+      ellipse(x,y,1.9,1.9,'#ffec85');
+    }
+  }
+  box(0,ground,width,430-ground,castle ? gradient('#4e4354','#201c29',ground,430) : gradient('#4e6041','#202c24',ground,430));
+  box(0,ground,width,3,castle ? '#8d7582' : '#97a574');
+  const offset = Math.floor(camera / 45);
+  for (let n = offset - 1; n < offset + width / 45 + 2; n++) {
+    const x = n * 45 - camera;
+    const y = ground + 12 + (n + 3) * 19 % 64;
+    ellipse(x,y,5 + (n+3) % 9,2,castle ? '#9a889e55' : '#89936b65');
+    if (!castle && n % 3 === 0) {
+      shape('#9eae74',[[x,ground+2],[x-8,ground-10],[x+1,ground-6],[x+5,ground-15],[x+8,ground+2]]);
+      if (n % 2 === 0) {
+        box(x+18,ground-8,3,10,'#ecbd87');
+        ellipse(x+19,ground-9,7,4,'#e59372');
+      }
+    }
+  }
+}
+
+function drawWeapon(key, x, y, angle) {
+  const weapon = weapons[key];
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  if (key === 'poison') {
+    box(-4,-17,8,7,'#dfd0a3',1);
+    box(-8,-11,16,18,weapon.colour,5);
+    box(-5,-7,4,7,'#eaffd7',2);
+  } else {
+    box(-3,-10,6,17,'#684435',2);
+    if (key === 'axe') {
+      box(-3,-30,5,24,'#ab7550',2);
+      shape(weapon.colour,[[-3,-30],[13,-35],[17,-29],[15,-18],[-3,-21]],'#3a3030');
+    } else if (key === 'chainsaw') {
+      box(-9,-18,18,13,'#b66a4c',4);
+      box(-5,-39,10,23,'#d6d5ce',3);
+      for (let tooth = -36; tooth < -17; tooth += 5) box(4,tooth,3,2,'#634d48');
+    } else {
+      box(-9,-12,18,4,'#d4a266',2);
+      shape(weapon.colour,[[-4,-12],[-4,key === 'sword' ? -36 : -23],[0,key === 'sword' ? -47 : -32],[4,key === 'sword' ? -36 : -23],[4,-12]],'#4c6874');
+    }
+  }
+  ctx.restore();
+}
+
+function actor(x, y, face, type, active) {
+  const spec = creatures[type];
+  const scale = spec?.size ?? 1;
+  const fur = spec?.colour ?? '#ecd7ac';
+  const bob = type === 'hero' && active.duck ? 0 : Math.sin(elapsed * 10 + x * .035) * 1.35;
+  const crouch = type === 'hero' && active.duck;
+  ellipse(x - camera,ground + 5,25 * scale,5 * scale,'#10191a64');
+  ctx.save();
+  ctx.translate(x-camera,ground-y+bob);
+  ctx.scale(scale * face,scale * (crouch ? .51 : 1));
+  if (active.flash > 0 || (active.invulnerable > 0 && Math.floor(active.invulnerable * 16) % 2)) ctx.globalAlpha = .55;
+  const edge = '#22232a';
+  if (type === 'fox' || type === 'wolf') {
+    shape(fur,[[-10,-21],[-24,-19],[-40,-31],[-34,-9],[-21,-7],[-9,-12]],edge);
+    if (type === 'fox') shape('#f0d9b1',[[-40,-31],[-35,-16],[-28,-17],[-24,-19]]);
+  } else if (type !== 'zombie') ellipse(-20,-14,9,9,'#f1e4cc');
+  ellipse(-9,-3,12,5,'#2e2630');
+  ellipse(13,-3,12,5,'#2e2630');
+  ellipse(0,-19,25,18,edge);
+  ellipse(0,-19,23,16,fur);
+  if (type === 'hero') {
+    ellipse(7,-18,14,13,'#fff1ce');
+    box(-19,-30,37,7,'#a74e4e',4);
+    shape('#c56a5b',[[-14,-27],[-31,-23],[-22,-17],[-15,-22]]);
+  }
+  if (type === 'hero' || type === 'bunny') {
+    ctx.save();
+    ctx.translate(-7,-48);
+    ctx.rotate(-.23);
+    ellipse(0,-12,7,21,edge);
+    ellipse(0,-12,5.2,18.5,fur);
+    ellipse(0,-13,2.8,13,'#c97e83');
+    ctx.restore();
+    ellipse(8,-58,7,21,edge);
+    ellipse(8,-58,5,18,fur);
+    ellipse(8,-60,2.5,13,'#d49391');
+  } else if (type !== 'zombie') {
+    shape(fur,[[-17,-45],[-18,-66],[-1,-49],[7,-48],[13,-65],[20,-45]],edge);
+    shape('#b66f7c',[[9,-48],[14,-59],[17,-47]]);
+  }
+  if (type === 'zombie') {
+    shape('#5b4b61',[[-24,-9],[-23,-32],[-12,-35],[0,-24],[10,-35],[24,-27],[28,-13],[17,-4],[12,-9],[5,-5],[-6,-10],[-11,-4]],edge);
+    box(-19,-58,38,35,edge,8);
+    box(-17,-57,35,30,fur,7);
+    shape('#62546c',[[-19,-53],[-23,-67],[-10,-62],[-4,-74],[4,-63],[14,-74],[20,-58],[21,-53]],edge);
+    box(-19,-54,39,6,'#79637c',2);
+    ellipse(6,-45,3,3,'#fee792');
+    ellipse(16,-45,2,2,'#fee792');
+    box(6,-38,13,2,edge,1);
+    box(13,-37,3,3,'#f5e8bf');
+    box(-12,-45,7,3,'#607158',1);
+  } else {
+    ellipse(4,-39,21,17,edge);
+    ellipse(4,-39,19,15,fur);
+    ellipse(17,-34,10,7,type === 'wolf' ? '#c2ccd0' : '#f7e6c6');
+    ellipse(25,-37,3.6,2.8,edge);
+    ellipse(11,-43,3.3,4.3,edge);
+    ellipse(12,-44,1.1,1.2,'#fff6dd');
+    if (type !== 'hero') shape(edge,[[5,-49],[16,-46],[17,-43],[5,-46]]);
+  }
+  const key = type === 'hero' ? active.inventory[active.slot] : spec.weapon;
+  const swinging = active.slash > 0 || active.phase === 'strike';
+  if (key) drawWeapon(key,23,-18,swinging ? 1.45 : active.phase === 'windup' ? -.58 : .34);
+  if (swinging && key !== 'poison') {
+    ctx.beginPath();
+    ctx.arc(19,-19,38,-1.14,.64);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = key ? weapons[key].colour : '#f6b185';
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (active.phase === 'windup') {
+    const top = ground - scale * (type === 'bunny' ? 88 : 80);
+    ellipse(x-camera,top,10,10,'#f6bd7d');
+    box(x-camera-1,top-5,2,6,'#572b30',1);
+    ellipse(x-camera,top+4,1.2,1.2,'#572b30');
+  }
+}
+
+function render() {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(canvas.clientWidth * ratio);
+  const pixelHeight = Math.round(canvas.clientHeight * ratio);
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  const scale = pixelHeight / 430;
+  width = pixelWidth / scale;
+  ctx.setTransform(scale,0,0,scale,0,0);
+  scenery();
+  ctx.save();
+  if (shake > 0) ctx.translate(Math.sin(shake * 146) * shake * 15,0);
+  for (const pickup of pickups) {
+    const x = pickup.x - camera;
+    if (x < -40 || x > width + 40) continue;
+    const y = ground - 24 + Math.sin(elapsed * 4 + x) * 3;
+    ellipse(x,ground+3,17,4,'#282b1c77');
+    ellipse(x,y-5,22,22,'#f5db7d25');
+    drawWeapon(pickup.weapon,x,y,.38);
+  }
+  for (const shot of projectiles) {
+    ellipse(shot.x-camera,ground-shot.y,8,5,'#b7f18a');
+    ellipse(shot.x-camera-shot.direction*9,ground-shot.y,6,2,'#a5ed7288');
+  }
+  for (const particle of particles) {
+    ctx.globalAlpha = Math.min(1,particle.life * 4);
+    ellipse(particle.x-camera,ground-particle.y,3,2,particle.colour);
+  }
+  ctx.globalAlpha = 1;
+  if (mode === 'title') {
+    actor(width * .76,0,1,'hero',{ ...player, inventory:['sword'] });
+    actor(width * .91,0,-1,'fox',{});
+  } else if (mode === 'won') actor(player.x,player.y,player.face,'hero',player);
+  else {
+    if (enemy) actor(enemy.x,0,enemy.face,enemy.type,enemy);
+    actor(player.x,player.y,player.face,'hero',player);
+  }
+  ctx.restore();
+}
+
+const keyActions = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', ArrowDown:'duck', KeyS:'duck', ShiftLeft:'dodge', ShiftRight:'dodge', Space:'attack', KeyQ:'swap', Escape:'pause' };
+const keyCodes = new Set();
+window.addEventListener('keydown', event => {
+  const action = keyActions[event.code];
+  if (!action || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (mode !== 'playing' && !(mode === 'paused' && action === 'pause')) return;
+  if (event.target instanceof HTMLButtonElement && action === 'attack') return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (action === 'pause') { pause(); return; }
+  keyCodes.add(event.code);
+  pressed.add(action);
+  act(action);
+});
+window.addEventListener('keyup', event => {
+  keyCodes.delete(event.code);
+  if (![...keyCodes].some(code => keyActions[code] === keyActions[event.code])) pressed.delete(keyActions[event.code]);
+});
+window.addEventListener('blur', () => { if (mode === 'playing') pause(); });
+byId('pause').addEventListener('click', () => { pause(); byId('pause').blur(); });
+byId('start').addEventListener('click', begin);
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    if (mode !== 'playing') return;
+    button.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,button.dataset.action);
+    act(button.dataset.action);
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(type, event => pointers.delete(event.pointerId));
+  }
+}
+
+freshRun();
+let previous = performance.now();
+function frame(now) {
+  const dt = Math.min((now - previous) / 1000,.025);
+  previous = now;
+  if (mode === 'playing') update(dt);
+  if (mode === 'title') elapsed += dt;
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
