@@ -1,8 +1,12 @@
 # The Forest Murder
 
-A cartoon browser game about a bunny making its way through a moonlit forest. Defeat 13 creatures to unlock the haunted medieval castle, then duel the Castle Zombie.
+[Play The Forest Murder](https://ollieroberts.github.io/forest-murder/)
 
-Open `index.html` in any modern browser to play locally. The game is self-contained and works offline. For public hosting, publish the `main` branch from `/ (root)` in the repository’s GitHub Pages settings.
+A cartoon browser adventure about a bunny with 15 hearts and five weapons to collect. Defeat 13 creatures across Moonlit Woods, Bramble Hollow and Witchlight Grove to enter the haunted castle.
+
+Duck high swings, jump low sweeps and brambles, and dodge charges. A well-timed evade lets you attack again immediately. Lantern camps after the fourth and eighth fights restore your hearts and save a checkpoint for the current run. If you lose in the castle, you can retry the duel directly. The zombie starts using ground shockwaves at half health.
+
+The game records your fastest uninterrupted clear on your device. Use the Sound button to enable sound effects.
 
 ## Controls
 
@@ -13,10 +17,11 @@ Open `index.html` in any modern browser to play locally. The game is self-contai
 | Duck | Down arrow or S |
 | Dodge | Shift |
 | Attack | Space |
-| Swap weapon | Q |
+| Cycle weapons | Q |
+| Select weapon by pickup order | 1–5 |
 | Pause | Escape |
 
-Touch controls appear on phones and tablets. Walk over a weapon to pick it up and equip it. Duck under high swings, jump over low sweeps and charges, or dodge through attacks. Your 15 hearts carry through to the duel.
+Touch controls appear on phones and tablets. Walk over a weapon to equip it.
 
 | Weapon | Hearts of damage |
 | --- | ---: |
@@ -31,4 +36,6 @@ Touch controls appear on phones and tablets. Walk over a weapon to pick it up an
 | Fox | 5 | Sword |
 | Wolf | 7 | Axe |
 | Big Bunny | 9 | Chainsaw |
-| Castle Zombie | 20 | Swings, sweeps and charges |
+| Castle Zombie | 20 | Swings, sweeps, charges and ground shockwaves |
+
+Open `index.html` in a modern browser to play offline. GitHub Pages publishes the `main` branch from the repository root.

@@ -9,10 +9,12 @@
 :root { color-scheme: dark; --paper:#f4e8cc; --muted:#c2bfab; --ink:#141d19; --line:#ffffff26; --gold:#f7c779; --rust:#f79772; }
 * { box-sizing:border-box; }
 body { margin:0; background:radial-gradient(ellipse at top,#26372b,#111916 66%); color:var(--paper); font:15px/1.5 system-ui,sans-serif; }
+body { min-height:100vh; }
 main { width:min(1100px,100% - 36px); margin:30px auto; }
 header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; }
 header strong { font:700 clamp(18px,3vw,25px) Georgia,serif; }
 .brand { display:flex; align-items:center; gap:10px; }
+.header-actions, .panel-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .mark { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#344a38; color:var(--gold); }
 button { font:inherit; font-weight:700; color:var(--paper); background:#29392d; border:1px solid var(--line); border-radius:9px; min-height:42px; padding:7px 14px; cursor:pointer; }
 button:hover { background:#3b503e; }
@@ -28,6 +30,12 @@ canvas { display:block; width:100%; height:clamp(350px,53vw,570px); }
 progress { display:block; width:min(140px,25vw); height:8px; accent-color:#ed887e; }
 #enemy { position:absolute; top:86px; left:50%; transform:translateX(-50%); width:max-content; text-align:center; padding:6px 13px; background:#231d25eb; border:1px solid var(--line); border-radius:10px; }
 #enemy progress { width:100%; }
+#enemy #windup { margin-top:4px; accent-color:var(--gold); }
+#progress-path { display:flex; gap:3px; margin-top:5px; }
+#progress-path i { height:4px; width:clamp(4px,1vw,10px); background:#ffffff2b; border-radius:3px; }
+#progress-path i.cleared { background:var(--gold); }
+#progress-path i.camp { outline:1px solid #d6b678; }
+#record { display:block; margin-top:13px; color:var(--gold); }
 #hint { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); margin:0; width:max-content; max-width:calc(100% - 24px); text-align:center; color:var(--paper); background:#15201deb; border:1px solid var(--line); border-radius:10px; padding:6px 13px; pointer-events:none; }
 .overlay { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(90deg,#111e1ae8 0%,#111e1ab7 45%,#111e1a10 100%); padding:24px clamp(20px,7vw,76px); }
 .panel { width:100%; }
@@ -49,22 +57,23 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
 </head>
 <body>
 <main>
-  <header><div class="brand"><span class="mark" aria-hidden="true">✦</span><strong>The Forest Murder</strong></div><button id="pause" type="button" hidden>Pause</button></header>
+  <header><div class="brand"><span class="mark" aria-hidden="true">✦</span><strong>The Forest Murder</strong></div><div class="header-actions"><button id="sound" type="button" aria-pressed="false">Sound off</button><button id="pause" type="button" hidden>Pause</button></div></header>
   <section class="stage" aria-label="The Forest Murder game">
     <canvas id="scene" aria-label="Side-scrolling cartoon forest and castle"></canvas>
     <div id="hud" class="hud" hidden>
       <div><b id="hearts"></b><progress id="life" aria-label="Bunny hearts" max="15" value="15"></progress></div>
-      <div><b id="chapter"></b><small id="count" aria-live="polite"></small></div>
+      <div><b id="chapter"></b><small id="count" aria-live="polite"></small><div id="progress-path" aria-hidden="true"></div></div>
       <div><b id="weapon"></b><small id="power"></small></div>
     </div>
-    <div id="enemy" hidden><b id="enemyName"></b><progress id="enemyLife" aria-label="Enemy hearts"></progress></div>
+    <div id="enemy" hidden><b id="enemyName"></b><progress id="enemyLife" aria-label="Enemy hearts"></progress><progress id="windup" aria-label="Enemy attack wind-up" max="1" hidden></progress></div>
     <p id="hint" role="status" hidden></p>
     <div id="overlay" class="overlay">
       <div class="panel">
         <div id="kicker" class="kicker">An adventure after dark</div>
         <h1 id="title">The Forest<br>Murder</h1>
-        <p id="description">A small bunny, five weapons and thirteen creatures between you and a duel in the haunted castle.</p>
-        <button id="start" type="button" class="primary">Enter the forest</button>
+        <p id="description">Fight through three stretches of forest, rest at the lantern camps and face the Castle Zombie.</p>
+        <div class="panel-actions"><button id="start" type="button" class="primary">Enter the forest</button><button id="restart" type="button" hidden>Start fresh</button></div>
+        <small id="record" hidden></small>
       </div>
     </div>
   </section>
@@ -73,7 +82,7 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
     <div><button data-action="jump">Jump</button><button data-action="dodge">Dodge</button><button data-action="attack">Attack</button><button data-action="swap">Swap</button></div>
   </div>
   <div class="controls" aria-label="Keyboard controls">
-    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Swap weapon</span><span><kbd>Esc</kbd> Pause</span>
+    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Cycle weapons</span><span><kbd>1–5</kbd> Select weapon</span><span><kbd>Esc</kbd> Pause</span>
   </div>
 </main>
 <script>
@@ -96,24 +105,101 @@ const creatures = {
 };
 const encounters = ['fox','wolf','bunny','fox','wolf','fox','bunny','wolf','bunny','fox','wolf','bunny','wolf'];
 const caches = [{ x:290, weapon:'axe' }, { x:500, weapon:'poison' }];
-const castleDoor = 455;
+const camps = [4,8].map(after => ({ after, x:660 + after * 300 }));
+const thorns = [3,6,9,11].map(before => 595 + before * 300);
+const stages = [
+  { name:'Moonlit Woods', sky:['#152a30','#738b6c'], trees:['#476350','#2d4e40','#203a32'], trail:['#4e6041','#202c24'], light:'#ffec85' },
+  { name:'Bramble Hollow', sky:['#28333b','#907365'], trees:['#665b59','#4f4547','#383540'], trail:['#695641','#29242b'], light:'#ffcf98' },
+  { name:'Witchlight Grove', sky:['#242339','#626786'], trees:['#50546e','#42445a','#333448'], trail:['#565269','#252236'], light:'#dbbbff' },
+];
+const moves = {
+  high: { advice:'High swing · Duck', colour:'#ffd396' },
+  low: { advice:'Low sweep · Jump', colour:'#aef0ca' },
+  lunge: { advice:'Charge · Dodge or jump', colour:'#ffa98e' },
+  quake: { advice:'Ground smash · Jump when it lands', colour:'#e0b9ff' },
+};
+const lateMoves = { fox:['high','lunge','low'], wolf:['low','lunge','high'], bunny:['lunge','low','high'] };
+const soundCues = {
+  swing:[180,80,.085,'triangle'], hit:[310,125,.12,'triangle'], hurt:[150,52,.24,'sawtooth'],
+  pickup:[440,740,.22,'sine'], evade:[390,780,.16,'triangle'], camp:[262,523,.55,'sine'],
+  quake:[98,38,.35,'triangle'], victory:[330,880,.65,'triangle'],
+};
 const pressed = new Set();
 const pointers = new Map();
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const ground = 339;
-const forestEdge = 540 + encounters.length * 385;
+const forestEdge = 790 + (encounters.length - 1) * 300 + 190;
+byId('progress-path').innerHTML = encounters.map((_, index) =>
+  camps.some(camp => camp.after === index + 1) ? '<i class="camp"></i>' : '<i></i>').join('');
 let width = 1040;
 let mode = 'title';
 let player, enemy, pickups, projectiles, particles, kills, camera, lair, hintTime, shake, elapsed;
+let labels, waves, checkpoint, retries, arenaTime, audio, bestTime, warnedThorns;
+try { bestTime = Number(localStorage.getItem('forest-murder-best-time')) || 0; } catch {}
 
-function freshRun() {
-  player = { x:105, y:0, vy:0, face:1, hearts:15, inventory:['dagger'], slot:0, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, duck:false };
-  enemy = null;
-  pickups = caches.map(item => ({ ...item }));
+function chime(cue) {
+  if (!audio || byId('sound').getAttribute('aria-pressed') !== 'true') return;
+  const [high, low, duration, type] = soundCues[cue];
+  const start = audio.currentTime;
+  const voice = audio.createOscillator();
+  const volume = audio.createGain();
+  voice.type = type;
+  voice.frequency.setValueAtTime(high,start);
+  voice.frequency.exponentialRampToValueAtTime(low,start+duration);
+  volume.gain.setValueAtTime(.035,start);
+  volume.gain.exponentialRampToValueAtTime(.001,start+duration);
+  voice.connect(volume).connect(audio.destination);
+  voice.start(start);
+  voice.stop(start+duration);
+}
+
+function clearEffects() {
   projectiles = [];
   particles = [];
-  kills = camera = hintTime = shake = elapsed = 0;
+  labels = [];
+  waves = [];
+}
+
+function forestStage() {
+  return stages[kills >= 8 ? 2 : kills >= 4 ? 1 : 0];
+}
+
+function clockText(seconds) {
+  const rounded = Math.floor(seconds);
+  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2,'0')}`;
+}
+
+function freshRun() {
+  player = { x:105, y:0, vy:0, face:1, hearts:15, inventory:['dagger'], slot:0, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, duck:false, moving:false };
+  enemy = null;
+  pickups = caches.map(item => ({ ...item }));
+  clearEffects();
+  checkpoint = null;
+  warnedThorns = false;
+  kills = camera = hintTime = shake = elapsed = retries = arenaTime = 0;
   lair = false;
+  byId('record').hidden = !bestTime;
+  byId('record').textContent = bestTime ? `Fastest uninterrupted clear · ${clockText(bestTime)}` : '';
+}
+
+function saveCheckpoint() {
+  checkpoint = { x:player.x, kills, lair, inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
+}
+
+function restoreCheckpoint() {
+  const saved = checkpoint;
+  clearEffects();
+  enemy = null;
+  kills = saved.kills;
+  lair = saved.lair;
+  pickups = saved.pickups.map(item => ({ ...item }));
+  Object.assign(player,{ x:saved.x, inventory:[...saved.inventory], slot:saved.slot, hearts:15,
+    y:0, vy:0, face:1, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:.4, duck:false, moving:false });
+  camera = Math.max(0,player.x-width*.33);
+  retries++;
+  if (lair) spawn('zombie',465);
+  play();
+  showHint(lair ? 'The duel starts again. Watch for the ground smash.' : 'Back at the lantern camp. Head right.',4);
 }
 
 function showHint(message, seconds = 3) {
@@ -127,6 +213,9 @@ function showOverlay(kicker, title, description, button) {
   byId('title').textContent = title;
   byId('description').textContent = description;
   byId('start').textContent = button;
+  byId('restart').hidden = mode !== 'lost' || !checkpoint;
+  byId('record').hidden = !bestTime || mode === 'paused';
+  byId('record').textContent = bestTime ? `Fastest uninterrupted clear · ${clockText(bestTime)}` : '';
   byId('overlay').hidden = false;
   byId('start').focus({ preventScroll:true });
 }
@@ -142,6 +231,14 @@ function play() {
 
 function begin() {
   if (mode === 'paused') { play(); return; }
+  if (mode === 'lost' && checkpoint) { restoreCheckpoint(); return; }
+  startFresh();
+}
+
+function startFresh() {
+  keyCodes.clear();
+  pressed.clear();
+  pointers.clear();
   freshRun();
   play();
   showHint('Head right. Walk over weapons to collect them.', 5);
@@ -161,24 +258,36 @@ function finish(won) {
   mode = won ? 'won' : 'lost';
   byId('hint').hidden = true;
   byId('pause').hidden = true;
+  if (won) {
+    if (!retries && (!bestTime || arenaTime < bestTime)) {
+      bestTime = arenaTime;
+      try { localStorage.setItem('forest-murder-best-time', String(bestTime)); } catch {}
+    }
+    chime('victory');
+  }
+  const clearText = retries ? `Cleared in ${clockText(arenaTime)} with ${retries} ${retries === 1 ? 'retry' : 'retries'}.` : `You defeated all thirteen creatures and the Castle Zombie in ${clockText(arenaTime)}.`;
+  const lostText = lair ? 'The Castle Zombie won this round.' : `You defeated ${kills} of 13 forest creatures.`;
   showOverlay(won ? 'Duel won' : 'Run ended', won ? 'Castle cleared!' : 'The forest wins',
-    won ? 'You defeated all thirteen creatures and the Castle Zombie.' : `You defeated ${kills} of 13 forest creatures. Ready for another run?`, 'Play again');
+    won ? clearText : lostText, won || !checkpoint ? 'Play again' : lair ? 'Retry the duel' : 'Retry from camp');
 }
 
 function refreshHud() {
   const current = weapons[player.inventory[player.slot]];
   byId('hearts').textContent = `♥ ${player.hearts} / 15`;
   byId('life').value = player.hearts;
-  byId('chapter').textContent = lair ? 'The haunted castle' : 'The forest';
-  byId('count').textContent = lair ? 'Zombie duel' : `${kills} / 13 defeated`;
+  byId('chapter').textContent = lair ? 'Haunted Castle' : forestStage().name;
+  const count = lair ? 'Zombie duel' : `${kills} / 13 defeated`;
+  if (byId('count').textContent !== count) byId('count').textContent = count;
+  for (const [index, pip] of [...byId('progress-path').children].entries()) pip.classList.toggle('cleared',index < kills);
   byId('weapon').textContent = current.name;
   byId('power').textContent = `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
   byId('enemy').hidden = !enemy;
   if (enemy) {
-    byId('enemyName').textContent = `${enemy.spec.name} · ${enemy.hearts} / ${enemy.spec.hearts} ♥`;
+    byId('enemyName').textContent = `${enemy.enraged ? 'Enraged Zombie' : enemy.spec.name} · ${enemy.hearts} / ${enemy.spec.hearts} ♥`;
     byId('enemyLife').max = enemy.spec.hearts;
     byId('enemyLife').value = enemy.hearts;
   }
+  byId('windup').hidden = !enemy || enemy.phase !== 'windup';
 }
 
 function spawn(type, x) {
@@ -191,9 +300,9 @@ function enterCastle() {
   player.x = 110;
   player.y = player.vy = camera = 0;
   pickups = [];
-  particles = [];
-  projectiles = [];
-  spawn('zombie', castleDoor);
+  clearEffects();
+  saveCheckpoint();
+  spawn('zombie',465);
   showHint('The Castle Zombie challenges you to a duel.', 4);
 }
 
@@ -203,17 +312,36 @@ function burst(x, y, colour, count = 9) {
   }
 }
 
+function floating(text, x, y, colour) {
+  labels.push({ text, x, y, colour, life:.7 });
+}
+
 function hurtEnemy(damage, colour) {
   const target = enemy;
-  target.hearts = Math.max(0, target.hearts - damage);
+  const dealt = Math.min(damage,target.hearts);
+  target.hearts -= dealt;
   target.flash = .17;
+  floating(`−${dealt}`,target.x,26+target.spec.size*39,colour);
   burst(target.x, 28 + target.spec.size * 12, colour);
+  shake = .10;
+  chime('hit');
+  if (target.type === 'zombie' && target.hearts <= 10 && target.hearts > 0 && !target.enraged) {
+    target.enraged = true;
+    target.moveIndex = 0;
+    target.phase = 'recover';
+    target.clock = .3;
+    shake = .36;
+    showHint('The zombie is enraged. Get ready to jump!', 2);
+    chime('quake');
+  }
   if (!target.hearts) {
     enemy = null;
     if (target.type === 'zombie') { refreshHud(); finish(true); return; }
     kills++;
     if (!player.inventory.includes(target.spec.weapon)) pickups.push({ x:target.x, weapon:target.spec.weapon });
-    showHint(kills === 13 ? 'The path is clear. Head right to enter the castle.' : `${target.spec.name} defeated. Keep moving right.`);
+    const nextCamp = camps.some(camp => camp.after === kills);
+    showHint(kills === 13 ? 'The path is clear. Head right to enter the castle.' :
+      nextCamp ? 'A lantern camp is just ahead. Stop there to heal.' : `${target.spec.name} defeated. Keep moving right.`);
   }
   refreshHud();
 }
@@ -223,7 +351,9 @@ function hurtPlayer(damage) {
   player.hearts = Math.max(0, player.hearts - damage);
   player.invulnerable = .65;
   shake = .20;
+  floating(`−${damage}`,player.x,player.y+78,'#ffad9f');
   burst(player.x, player.y + 27, '#ff9a8a');
+  chime('hurt');
   refreshHud();
   if (!player.hearts) finish(false);
 }
@@ -234,6 +364,7 @@ function attack() {
   const weapon = weapons[key];
   player.attack = weapon.cooldown;
   player.slash = .17;
+  chime('swing');
   if (key === 'poison') {
     projectiles.push({ x:player.x + player.face * 24, y:player.y + (player.duck ? 17 : 31), direction:player.face, range:weapon.reach });
     return;
@@ -258,38 +389,75 @@ function act(action) {
 }
 
 function held(action) {
-  return pressed.has(action) || [...pointers.values()].includes(action);
+  if (pressed.has(action)) return true;
+  for (const heldAction of pointers.values()) if (heldAction === action) return true;
+  return false;
+}
+
+function evade() {
+  player.attack = Math.min(0,player.attack);
+  player.dodgeWait = Math.min(player.dodgeWait,.18);
+  floating('Clean dodge!',player.x,player.y+85,'#f8e2a1');
+  chime('evade');
+}
+
+function landAttack(target, range) {
+  if (target.connected) return;
+  const distance = (player.x - target.x) * target.face;
+  if (distance < -23 || distance >= range + 24) return;
+  target.connected = true;
+  const avoided = target.move === 'high' ? (player.duck || player.y > 59) : player.y > 24;
+  if (avoided || player.dodge > 0) { evade(); return; }
+  hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : weapons[target.spec.weapon].damage);
 }
 
 function enemyStep(dt) {
   const target = enemy;
   target.flash -= dt;
+  target.moving = false;
   const distance = player.x - target.x;
   const range = 45 + target.spec.size * 21;
   const difficulty = kills / 13;
   target.clock -= dt;
+  const windup = byId('windup');
+  windup.hidden = target.phase !== 'windup';
   if (target.phase === 'approach') {
     target.face = Math.sign(distance) || target.face;
-    if (Math.abs(distance) > range) target.x += target.face * target.spec.pace * (1 + difficulty * .38) * dt;
+    const moveList = target.enraged ? ['quake','lunge','high','quake','low'] : (kills >= 8 && lateMoves[target.type]) || target.spec.moves;
+    const nextMove = moveList[target.moveIndex % moveList.length];
+    const triggerRange = nextMove === 'quake' ? 245 : nextMove === 'lunge' ? range + 42 : range;
+    if (Math.abs(distance) > triggerRange) {
+      target.x += target.face * target.spec.pace * (1 + difficulty * .48) * dt;
+      target.moving = true;
+    }
     else {
       target.phase = 'windup';
-      target.move = target.spec.moves[target.moveIndex++ % target.spec.moves.length];
-      target.clock = target.type === 'zombie' ? .71 : .81 - difficulty * .29;
-      const advice = { high:'High swing! Duck or dodge.', low:'Low sweep! Jump or dodge.', lunge:'Charge! Dodge or jump.' };
-      showHint(advice[target.move], target.clock + .24);
+      target.moveIndex++;
+      target.move = nextMove;
+      target.windup = nextMove === 'quake' ? .82 : target.type === 'zombie' ? (target.enraged ? .52 : .72) : .82 - difficulty * .29;
+      target.clock = target.windup;
+      showHint(moves[nextMove].advice, target.clock + .32);
     }
-  } else if (target.phase === 'windup' && target.clock <= 0) {
-    target.phase = 'strike';
-    target.clock = target.move === 'lunge' ? .21 : .12;
-    target.connected = false;
+  } else if (target.phase === 'windup') {
+    windup.value = 1 - clamp(target.clock/target.windup,0,1);
+    if (target.clock <= 0) {
+      target.phase = 'strike';
+      target.clock = target.move === 'lunge' ? .28 : .12;
+      target.connected = false;
+      windup.hidden = true;
+      if (target.move === 'quake') {
+        for (const direction of [-1,1]) waves.push({ x:target.x, direction, life:.82 });
+        shake = .32;
+        burst(target.x,12,'#e5bcff',18);
+        chime('quake');
+      }
+    }
   } else if (target.phase === 'strike') {
-    if (target.move === 'lunge') target.x += target.face * 290 * dt;
-    const forwardDistance = (player.x - target.x) * target.face;
-    const avoided = target.move === 'high' ? (player.duck || player.y > 76) : player.y > 24;
-    if (!target.connected && forwardDistance >= -23 && forwardDistance < range + 24 && !avoided) {
-      target.connected = true;
-      hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : weapons[target.spec.weapon].damage);
+    if (target.move === 'lunge') {
+      target.x += target.face * 320 * dt;
+      target.moving = true;
     }
+    if (target.move !== 'quake') landAttack(target,range);
     if (target.clock <= 0) { target.phase = 'recover'; target.clock = .63 - difficulty * .23; }
   } else if (target.phase === 'recover' && target.clock <= 0) target.phase = 'approach';
   target.x = Math.max(35, target.x);
@@ -297,6 +465,7 @@ function enemyStep(dt) {
 
 function update(dt) {
   elapsed += dt;
+  arenaTime += dt;
   for (const timer of ['attack','slash','dodge','dodgeWait','invulnerable']) player[timer] -= dt;
   hintTime -= dt;
   shake -= dt;
@@ -304,11 +473,20 @@ function update(dt) {
   const direction = Number(held('right')) - Number(held('left'));
   if (direction && player.dodge <= 0) player.face = direction;
   player.duck = held('duck') && player.y === 0 && player.dodge <= 0;
-  const speed = player.dodge > 0 ? player.face * 500 : direction * (player.duck ? 88 : 228);
+  const speed = player.dodge > 0 ? player.face * 500 : direction * (player.duck ? 88 : 248);
+  player.moving = speed !== 0;
   player.x = clamp(player.x + speed * dt, 32, lair ? 1030 : forestEdge + 60);
   player.y = Math.max(0, player.y + player.vy * dt);
   player.vy = player.y > 0 ? player.vy - 1120 * dt : 0;
   camera = Math.max(0, player.x - width * .33);
+  if (!lair && !warnedThorns && thorns[0]-player.x < 110) {
+    warnedThorns = true;
+    showHint('Brambles ahead · Jump over the thorns.',2);
+  }
+  if (!lair && player.y < 22 && thorns.some(x => Math.abs(player.x-x) < 22)) {
+    hurtPlayer(1);
+    if (mode !== 'playing') return;
+  }
   for (const pickup of pickups) {
     if (Math.abs(pickup.x - player.x) > 27 || player.y > 34) continue;
     pickup.collected = true;
@@ -316,12 +494,22 @@ function update(dt) {
     player.inventory.push(pickup.weapon);
     player.slot = player.inventory.length - 1;
     showHint(`${weapons[pickup.weapon].name} collected. Swap to change weapons.`);
+    chime('pickup');
     refreshHud();
   }
   pickups = pickups.filter(pickup => !pickup.collected);
   if (!lair && !enemy) {
-    const encounterX = 820 + kills * 385;
-    if (kills < encounters.length && player.x >= encounterX - 230) spawn(encounters[kills], encounterX);
+    const camp = camps.find(site => site.after === kills && checkpoint?.kills !== kills);
+    const encounterX = 790 + kills * 300;
+    if (camp && player.x >= camp.x - 18) {
+      player.hearts = 15;
+      saveCheckpoint();
+      checkpoint.x = camp.x;
+      refreshHud();
+      burst(camp.x,28,'#ffcc83',22);
+      showHint('Lantern camp · Hearts restored and checkpoint saved.',4);
+      chime('camp');
+    } else if (!camp && kills < encounters.length && player.x >= encounterX - 196) spawn(encounters[kills], encounterX);
     else if (kills === encounters.length && player.x >= forestEdge) enterCastle();
   }
   if (held('attack')) attack();
@@ -337,6 +525,17 @@ function update(dt) {
   }
   projectiles = projectiles.filter(shot => shot.range > 0);
   if (enemy && mode === 'playing') enemyStep(dt);
+  for (const wave of waves) {
+    wave.x += wave.direction * 398 * dt;
+    wave.life -= dt;
+    if (mode !== 'playing' || Math.abs(wave.x-player.x) >= 21 || wave.passed) continue;
+    wave.passed = true;
+    if (player.y > 27 || player.dodge > 0) evade();
+    else hurtPlayer(3);
+  }
+  waves = waves.filter(wave => wave.life > 0);
+  for (const label of labels) { label.life -= dt; label.y += 35 * dt; }
+  labels = labels.filter(label => label.life > 0);
   for (const particle of particles) {
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
@@ -379,12 +578,18 @@ function gradient(top, bottom, start = 0, end = 430) {
 
 function scenery() {
   const castle = lair;
-  box(0,0,width,430,castle ? gradient('#211d32','#554253') : gradient('#152a30','#738b6c'));
+  const stage = forestStage();
+  const enraged = enemy?.enraged;
+  box(0,0,width,430,castle ? gradient('#211d32',enraged ? '#754552' : '#554253') : gradient(...stage.sky));
   const moon = width * .77;
   ellipse(moon,102,68,68,castle ? '#e5ae7c17' : '#e5e4a421');
-  ellipse(moon,102,49,49,castle ? '#eeb98e' : '#e6e4b1');
+  ellipse(moon,102,49,49,castle ? (enraged ? '#f4a086' : '#eeb98e') : '#e6e4b1');
   ellipse(moon + 17,84,8,5,'#68645f25');
   ellipse(moon - 16,119,11,7,'#68645f25');
+  for (let n = 0; n < 5; n++) {
+    const x = ((width - n * 183 - elapsed * (4+n) - camera *.12) % (width+280) + width + 280) % (width+280) - 140;
+    ellipse(x,125+n*27,112,7,castle ? '#e3b6dc13' : '#e5e4ba12');
+  }
   for (let n = 0; n < 45; n++) {
     const x = ((n * 137.21 - camera * .08) % width + width) % width;
     ellipse(x,19 + (n * 53 % 260),n % 6 === 0 ? 1.6 : .8,.9,n % 3 ? '#f2dea479' : '#c2e4c273');
@@ -408,22 +613,29 @@ function scenery() {
     for (let n = 0; n < 6; n++) box(left + 289 + n * 20,250,3,95,'#52404e');
     for (const x of [left + 240,left + 448,left + 750]) {
       box(x - 2,264,4,17,'#241c2b');
-      ellipse(x,252,19,23,'#ffa76a20');
-      ellipse(x,253,5,9 + Math.sin(elapsed * 12 + x) * 2,'#f8ae72');
+      ellipse(x,252,19,23,enraged ? '#f2b1ff46' : '#ffa76a20');
+      ellipse(x,253,5,9 + Math.sin(elapsed * 12 + x) * 2,enraged ? '#edb8ff' : '#f8ae72');
     }
   } else {
-    const layers = [{ parallax:.20, gap:79, colour:'#476350', base:318 }, { parallax:.44, gap:104, colour:'#2d4e40', base:330 }, { parallax:.73, gap:145, colour:'#203a32', base:344 }];
+    const layers = [{ parallax:.20, gap:79, base:318 }, { parallax:.44, gap:104, base:330 }, { parallax:.73, gap:145, base:344 }];
     for (const [index, layer] of layers.entries()) {
+      const colour = stage.trees[index];
       const start = Math.floor(camera * layer.parallax / layer.gap);
       for (let n = start - 1; n < start + width / layer.gap + 2; n++) {
         const x = n * layer.gap - camera * layer.parallax;
         const h = 123 + ((n + 15) * 43 % 111) + index * 19;
         const y = layer.base;
-        box(x - 5,y - h * .65,10,h * .65,layer.colour);
+        if (kills >= 4 && (n + index) % 3 !== 0) {
+          shape(colour,[[x-13,y],[x-7,y-h*.62],[x-27,y-h*.77],[x-34,y-h*.96],[x-23,y-h*.84],
+            [x-4,y-h*.73],[x+1,y-h],[x+9,y-h*.74],[x+34,y-h*.9],[x+25,y-h*.68],[x+10,y-h*.58],[x+16,y]]);
+          if (kills >= 8) ellipse(x+10,y-h*.64,23,15,colour);
+          continue;
+        }
+        box(x - 5,y - h * .65,10,h * .65,colour);
         for (let tier = 0; tier < 3; tier++) {
           const top = y - h + tier * h / 5;
           const spread = 26 + tier * 13 + index * 6;
-          shape(layer.colour,[[x,top],[x+spread,top+h*.45],[x+17,top+h*.42],[x-14,top+h*.45],[x-spread,top+h*.43]]);
+          shape(colour,[[x,top],[x+spread,top+h*.45],[x+17,top+h*.42],[x-14,top+h*.45],[x-spread,top+h*.43]]);
         }
       }
     }
@@ -431,10 +643,11 @@ function scenery() {
       const x = ((n * 189.1 - camera * .6 + Math.sin(elapsed * 1.4 + n) * 10) % width + width) % width;
       const y = 202 + n * 17 % 126 + Math.sin(elapsed * 1.8 + n) * 7;
       ellipse(x,y,5,5,'#ffec851d');
-      ellipse(x,y,1.9,1.9,'#ffec85');
+      ellipse(x,y,1.9,1.9,stage.light);
     }
   }
-  box(0,ground,width,430-ground,castle ? gradient('#4e4354','#201c29',ground,430) : gradient('#4e6041','#202c24',ground,430));
+  const trail = castle ? ['#4e4354','#201c29'] : stage.trail;
+  box(0,ground,width,430-ground,gradient(...trail,ground,430));
   box(0,ground,width,3,castle ? '#8d7582' : '#97a574');
   const offset = Math.floor(camera / 45);
   for (let n = offset - 1; n < offset + width / 45 + 2; n++) {
@@ -445,9 +658,40 @@ function scenery() {
       shape('#9eae74',[[x,ground+2],[x-8,ground-10],[x+1,ground-6],[x+5,ground-15],[x+8,ground+2]]);
       if (n % 2 === 0) {
         box(x+18,ground-8,3,10,'#ecbd87');
-        ellipse(x+19,ground-9,7,4,'#e59372');
+        ellipse(x+19,ground-9,7,4,kills >= 8 ? '#bf9ce7' : '#e59372');
       }
     }
+  }
+}
+
+function drawTrailObjects() {
+  for (const thorn of thorns) {
+    const x = thorn-camera;
+    if (x < -30 || x > width+30) continue;
+    ellipse(x,ground-3,26,7,'#2f2330');
+    for (let tip = -19; tip <= 19; tip += 9) {
+      shape('#ab7687',[[x+tip-5,ground],[x+tip-2,ground-17-(tip%4)*2],[x+tip+7,ground-2]],'#422f3d');
+    }
+  }
+  for (const camp of camps) {
+    const x = camp.x-camera;
+    if (x < -65 || x > width+65) continue;
+    box(x-15,ground-53,6,54,'#604338',2);
+    box(x-15,ground-54,26,6,'#87613e',2);
+    ellipse(x+7,ground-33,32,37,'#f9c27622');
+    const y = ground-34+Math.sin(elapsed*4)*2;
+    box(x+5,y-13,4,9,'#dca469',1);
+    box(x-3,y-4,20,22,'#9a603a',4);
+    box(x+1,y-1,12,15,'#ffd087',3);
+    ellipse(x+7,y+6,3,7,'#ffe9b8');
+  }
+  if (kills === encounters.length) {
+    const x = forestEdge-camera;
+    box(x-3,ground-58,6,58,'#694b4e',2);
+    shape('#b18167',[[x-10,ground-57],[x+28,ground-57],[x+40,ground-47],[x+28,ground-37],[x-10,ground-37]]);
+    ctx.fillStyle = '#25212a';
+    ctx.font = '700 9px system-ui';
+    ctx.fillText('Castle',x-6,ground-44);
   }
 }
 
@@ -483,18 +727,19 @@ function actor(x, y, face, type, active) {
   const fur = spec?.colour ?? '#ecd7ac';
   const bob = type === 'hero' && active.duck ? 0 : Math.sin(elapsed * 10 + x * .035) * 1.35;
   const crouch = type === 'hero' && active.duck;
+  const stride = (active.moving && y === 0 ? Math.sin(elapsed*19)*5 : 0);
   ellipse(x - camera,ground + 5,25 * scale,5 * scale,'#10191a64');
   ctx.save();
   ctx.translate(x-camera,ground-y+bob);
-  ctx.scale(scale * face,scale * (crouch ? .51 : 1));
+  ctx.scale(scale * face,scale * (crouch || active.dodge > 0 ? .57 : 1));
   if (active.flash > 0 || (active.invulnerable > 0 && Math.floor(active.invulnerable * 16) % 2)) ctx.globalAlpha = .55;
   const edge = '#22232a';
   if (type === 'fox' || type === 'wolf') {
     shape(fur,[[-10,-21],[-24,-19],[-40,-31],[-34,-9],[-21,-7],[-9,-12]],edge);
     if (type === 'fox') shape('#f0d9b1',[[-40,-31],[-35,-16],[-28,-17],[-24,-19]]);
   } else if (type !== 'zombie') ellipse(-20,-14,9,9,'#f1e4cc');
-  ellipse(-9,-3,12,5,'#2e2630');
-  ellipse(13,-3,12,5,'#2e2630');
+  ellipse(-9-stride,-3,12,5,'#2e2630');
+  ellipse(13+stride,-3,12,5,'#2e2630');
   ellipse(0,-19,25,18,edge);
   ellipse(0,-19,23,16,fur);
   if (type === 'hero') {
@@ -523,8 +768,8 @@ function actor(x, y, face, type, active) {
     box(-17,-57,35,30,fur,7);
     shape('#62546c',[[-19,-53],[-23,-67],[-10,-62],[-4,-74],[4,-63],[14,-74],[20,-58],[21,-53]],edge);
     box(-19,-54,39,6,'#79637c',2);
-    ellipse(6,-45,3,3,'#fee792');
-    ellipse(16,-45,2,2,'#fee792');
+    ellipse(6,-45,3,3,active.enraged ? '#ff9b9d' : '#fee792');
+    ellipse(16,-45,2,2,active.enraged ? '#ff9b9d' : '#fee792');
     box(6,-38,13,2,edge,1);
     box(13,-37,3,3,'#f5e8bf');
     box(-12,-45,7,3,'#607158',1);
@@ -550,7 +795,7 @@ function actor(x, y, face, type, active) {
   ctx.restore();
   if (active.phase === 'windup') {
     const top = ground - scale * (type === 'bunny' ? 88 : 80);
-    ellipse(x-camera,top,10,10,'#f6bd7d');
+    ellipse(x-camera,top,10,10,moves[active.move].colour);
     box(x-camera-1,top-5,2,6,'#572b30',1);
     ellipse(x-camera,top+4,1.2,1.2,'#572b30');
   }
@@ -568,6 +813,7 @@ function render() {
   width = pixelWidth / scale;
   ctx.setTransform(scale,0,0,scale,0,0);
   scenery();
+  if (!lair) drawTrailObjects();
   ctx.save();
   if (shake > 0) ctx.translate(Math.sin(shake * 146) * shake * 15,0);
   for (const pickup of pickups) {
@@ -582,6 +828,11 @@ function render() {
     ellipse(shot.x-camera,ground-shot.y,8,5,'#b7f18a');
     ellipse(shot.x-camera-shot.direction*9,ground-shot.y,6,2,'#a5ed7288');
   }
+  for (const wave of waves) {
+    const x = wave.x-camera;
+    ellipse(x,ground-7,22,9,'#e4b7ff54');
+    shape('#ddb2ff',[[x-19,ground],[x-7,ground-5],[x+wave.direction*5,ground-20],[x+12,ground-5],[x+19,ground]]);
+  }
   for (const particle of particles) {
     ctx.globalAlpha = Math.min(1,particle.life * 4);
     ellipse(particle.x-camera,ground-particle.y,3,2,particle.colour);
@@ -595,6 +846,16 @@ function render() {
     if (enemy) actor(enemy.x,0,enemy.face,enemy.type,enemy);
     actor(player.x,player.y,player.face,'hero',player);
   }
+  for (const label of labels) {
+    ctx.globalAlpha = Math.min(1,label.life*4);
+    ctx.textAlign = 'center';
+    ctx.font = '800 16px system-ui';
+    ctx.strokeStyle = '#22232a';
+    ctx.lineWidth = 3;
+    ctx.strokeText(label.text,label.x-camera,ground-label.y);
+    ctx.fillStyle = label.colour;
+    ctx.fillText(label.text,label.x-camera,ground-label.y);
+  }
   ctx.restore();
 }
 
@@ -602,6 +863,11 @@ const keyActions = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'ri
 const keyCodes = new Set();
 window.addEventListener('keydown', event => {
   const action = keyActions[event.code];
+  if (mode === 'playing' && !event.ctrlKey && !event.metaKey && !event.altKey && /^Digit[1-5]$/.test(event.code)) {
+    const slot = Number(event.code.at(-1))-1;
+    if (slot < player.inventory.length) { player.slot = slot; refreshHud(); }
+    return;
+  }
   if (!action || event.ctrlKey || event.metaKey || event.altKey) return;
   if (mode !== 'playing' && !(mode === 'paused' && action === 'pause')) return;
   if (event.target instanceof HTMLButtonElement && action === 'attack') return;
@@ -619,6 +885,21 @@ window.addEventListener('keyup', event => {
 window.addEventListener('blur', () => { if (mode === 'playing') pause(); });
 byId('pause').addEventListener('click', () => { pause(); byId('pause').blur(); });
 byId('start').addEventListener('click', begin);
+byId('restart').addEventListener('click', () => { byId('restart').blur(); startFresh(); });
+byId('sound').addEventListener('click', () => {
+  const button = byId('sound');
+  const on = button.getAttribute('aria-pressed') !== 'true';
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  if (on) {
+    audio ??= new Audio();
+    audio.resume().catch(() => {});
+  }
+  button.setAttribute('aria-pressed',String(on));
+  button.textContent = on ? 'Sound on' : 'Sound off';
+  button.blur();
+  if (on) chime('pickup');
+});
 for (const button of document.querySelectorAll('[data-action]')) {
   button.addEventListener('pointerdown', event => {
     event.preventDefault();
