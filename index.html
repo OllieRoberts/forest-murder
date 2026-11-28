@@ -96,16 +96,16 @@ const ctx = canvas.getContext('2d');
 const touchScreen = window.matchMedia?.('(any-pointer: coarse)');
 const weapons = {
   dagger: { name:'Dagger', damage:1, reach:52, cooldown:.23, colour:'#c8dce4' },
-  axe: { name:'Axe', damage:1, reach:72, cooldown:.27, colour:'#edc485' },
+  axe: { name:'Axe', damage:1, reach:280, cooldown:.27, colour:'#edc485', throwSpeed:520, lift:108, gravity:520 },
   sword: { name:'Sword', damage:3, reach:83, cooldown:.50, colour:'#b5dfeb' },
   chainsaw: { name:'Chainsaw', damage:2, reach:68, cooldown:.29, colour:'#ffa183' },
-  poison: { name:'Poison', damage:2, reach:225, cooldown:.65, colour:'#b8ee8e' },
+  poison: { name:'Poison', damage:2, reach:225, cooldown:.65, colour:'#b8ee8e', throwSpeed:470, lift:0, gravity:0 },
 };
 const creatures = {
   fox: { name:'Fox', hearts:5, weapon:'sword', pace:111, size:1.03, colour:'#df804e', moves:['high','low'] },
   wolf: { name:'Wolf', hearts:7, weapon:'axe', pace:122, size:1.17, colour:'#8a9fb4', moves:['low','high'] },
   bunny: { name:'Big Bunny', hearts:9, weapon:'chainsaw', pace:100, size:1.40, colour:'#ae83ab', moves:['lunge','low'] },
-  zombie: { name:'Castle Zombie', hearts:20, pace:112, size:2.18, colour:'#98b883', moves:['high','low','lunge'] },
+  zombie: { name:'Castle Zombie', hearts:20, pace:112, size:2.18, colour:'#98b883', moves:['high','low','lunge'], boss:true },
   sapling:{ name:'Branch Imp', hearts:6, pace:138, size:.88, colour:'#9db874', art:'bunny', moves:['lunge','high'], damage:1 },
   eel: { name:'Flood Leviathan', hearts:21, pace:102, size:2.42, colour:'#5bbdac', moves:['lunge','low','lunge'], damage:2, boss:true },
   owl: { name:'Cursed Owl', hearts:22, pace:119, size:2.35, colour:'#b197bd', moves:['high','lunge','high','low'], damage:2, boss:true },
@@ -117,6 +117,11 @@ const creatures = {
   sentinel:{ name:'Frost Sentinel', hearts:26, pace:107, size:2.35, colour:'#8db8cc', art:'keeper', moves:['quake','high','low'], damage:3, boss:true },
   heart:{ name:'Hollow Heart', hearts:29, pace:119, size:2.44, colour:'#b478aa', art:'stag', moves:['high','lunge','quake','low'], damage:3, boss:true },
 };
+for (const [type, creature] of Object.entries(creatures)) {
+  if (!creature.boss) continue;
+  creature.visualScale = creature.size*(type === 'heart' ? 4 : 2);
+  creature.hearts = type === 'heart' ? 90 : Math.ceil(creature.hearts*1.6);
+}
 const ledge = (x,height) => ({ x, height, width:136 });
 const route = details => ({
   ...details, exit:6980,
@@ -194,7 +199,13 @@ const moves = {
   low: { advice:'Low sweep · Jump', colour:'#aef0ca' },
   lunge: { advice:'Charge · Dodge or jump', colour:'#ffa98e' },
   quake: { advice:'Ground smash · Jump when it lands', colour:'#e0b9ff' },
+  barrage: { advice:'Rootfall · Get off the marked ground', colour:'#f7a4b9' },
 };
+const heartPatterns = [
+  ['high','lunge','quake','low'],
+  ['barrage','quake','high','lunge','low'],
+  ['quake','barrage','lunge','quake','high'],
+];
 const lateMoves = { fox:['high','lunge','low'], wolf:['low','lunge','high'], bunny:['lunge','low','high'] };
 const soundCues = {
   swing:[180,80,.085,'triangle'], hit:[310,125,.12,'triangle'], hurt:[150,52,.24,'sawtooth'],
@@ -210,8 +221,9 @@ const forestEdge = forestBossX(encounters.length)+236;
 byId('progress-path').innerHTML = encounters.map((_, index) =>
   camps.some(camp => camp.after === index + 1) ? '<i class="camp"></i>' : '<i></i>').join('');
 let width = 1040;
+let viewZoom = 1;
 let mode = 'title';
-let player, enemy, pickups, projectiles, particles, kills, camera, lair, hintTime, shake, elapsed;
+let player, enemy, pickups, projectiles, particles, rootfalls, kills, camera, lair, hintTime, shake, elapsed;
 let labels, waves, checkpoint, retries, arenaTime, audio, bestTime, warnedThorns;
 let chapter = -1, chapterTime, helped, nextChapter, trailSave, fullBest, resumed;
 let fightIndex, forestBossCount, routeCamp, expandedCastleBest;
@@ -245,6 +257,7 @@ function chime(cue) {
 function clearEffects() {
   projectiles = [];
   particles = [];
+  rootfalls = [];
   labels = [];
   waves = [];
 }
@@ -439,10 +452,12 @@ function refreshHud() {
   byId('progress-path').hidden = Boolean(level);
   for (const [index, pip] of [...byId('progress-path').children].entries()) pip.classList.toggle('cleared',index < kills);
   byId('weapon').textContent = current.name;
-  byId('power').textContent = `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
+  byId('power').textContent = current === weapons.axe ? 'Space · Throw axe' :
+    `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
   byId('enemy').hidden = !enemy;
   if (enemy) {
-    byId('enemyName').textContent = `${enemy.enraged ? enemy.spec.name+' · Enraged' : enemy.spec.name} · ${enemy.hearts} / ${enemy.spec.hearts} ♥`;
+    const phase = enemy.type === 'heart' ? ` · Phase ${enemy.bossPhase+1}/3` : enemy.bossPhase ? ' · Enraged' : '';
+    byId('enemyName').textContent = `${enemy.spec.name}${phase} · ${enemy.hearts} / ${enemy.spec.hearts} ♥`;
     byId('enemyLife').max = enemy.spec.hearts;
     byId('enemyLife').value = enemy.hearts;
   }
@@ -450,12 +465,12 @@ function refreshHud() {
 }
 
 function spawn(type, x, options = {}) {
-  enemy = { type, spec:creatures[type], x, face:-1, hearts:creatures[type].hearts, phase:'approach', clock:0, moveIndex:0, move:'low', flash:0, y:0, ...options };
+  enemy = { type, spec:creatures[type], x, face:-1, hearts:creatures[type].hearts, phase:'approach', clock:0, moveIndex:0, move:'low', flash:0, y:0, bossPhase:0, ...options };
   if (enemy.ambush) {
     Object.assign(enemy,{ phase:'perched', y:145, clock:.40, treeX:x });
     showHint('Branches shaking · Look up!',1.2);
-  } else if (enemy.spec.boss || type === 'zombie') {
-    showHint(`Boss · ${enemy.spec.name}`,3);
+  } else if (enemy.spec.boss) {
+    showHint(`Boss · ${enemy.spec.name}. Aim dive stabs at the glowing mark.`,3);
     chime('quake');
   }
   refreshHud();
@@ -481,6 +496,14 @@ function burst(x, y, colour, count = 9) {
   }
 }
 
+function diveTargetHeight(target) {
+  return target.spec.boss ? Math.min(160,target.spec.visualScale*32) : target.y+62*target.spec.size;
+}
+
+function targetRadius(target) {
+  return target.spec.boss ? 29+14*target.spec.visualScale : 27*target.spec.size;
+}
+
 function floating(text, x, y, colour) {
   labels.push({ text, x, y, colour, life:.7 });
 }
@@ -494,17 +517,25 @@ function hurtEnemy(damage, colour) {
   burst(target.x, 28 + target.spec.size * 12, colour);
   shake = .10;
   chime('hit');
-  if ((target.spec.boss || target.type === 'zombie') && target.hearts <= target.spec.hearts/2 && target.hearts > 0 && !target.enraged) {
-    target.enraged = true;
+  const phase = target.type === 'heart' ? (target.hearts <= 30 ? 2 : target.hearts <= 60 ? 1 : 0) :
+    Number(target.spec.boss && target.hearts <= target.spec.hearts/2);
+  if (target.hearts > 0 && phase > target.bossPhase) {
+    target.bossPhase = phase;
     target.moveIndex = 0;
     target.phase = 'recover';
     target.clock = .3;
     shake = .36;
-    showHint(`${target.spec.name} is enraged. Get ready to jump!`,2);
+    const warning = target.type === 'heart' ? (phase === 2 ? 'Final phase · Triple shockwaves' : 'Phase two · Watch for rootfall') :
+      `${target.spec.name} is enraged. Get ready to jump!`;
+    showHint(warning,2);
     chime('quake');
   }
   if (!target.hearts) {
     enemy = null;
+    if (target.spec.boss) {
+      waves = [];
+      rootfalls = [];
+    }
     if (target.type === 'zombie') {
       if (!retries && (!expandedCastleBest || arenaTime < expandedCastleBest)) {
         expandedCastleBest = arenaTime;
@@ -546,7 +577,11 @@ function hurtPlayer(damage) {
   player.invulnerable = .65;
   shake = .20;
   floating(`−${damage}`,player.x,player.y+78,'#ffad9f');
-  burst(player.x, player.y + 27, '#ff9a8a');
+  for (let drop = 0; drop < 12+damage*2; drop++) {
+    const side = drop%2 ? player.face : -player.face;
+    particles.push({ x:player.x, y:player.y+31, vx:side*(58+Math.random()*185), vy:85+Math.random()*155,
+      life:.44+Math.random()*.3, colour:drop%3 ? '#a82d46' : '#e45763', blood:true });
+  }
   chime('hurt');
   refreshHud();
   if (!player.hearts) finish(false);
@@ -559,13 +594,15 @@ function attack() {
   player.attack = weapon.cooldown;
   player.slash = .17;
   chime('swing');
-  if (key === 'poison') {
-    projectiles.push({ x:player.x + player.face * 24, y:player.y + (player.duck ? 17 : 31), direction:player.face, range:weapon.reach });
+  if (weapon.throwSpeed) {
+    projectiles.push({ key, x:player.x+player.face*24, y:player.y+(player.duck ? 17 : 31), direction:player.face,
+      range:weapon.reach, vy:weapon.lift, angle:0 });
     return;
   }
-  if (!enemy || player.y > enemy.y + 62 * enemy.spec.size || player.y + 58 < enemy.y) return;
+  if (!enemy || player.y > diveTargetHeight(enemy)+36 || player.y+58 < enemy.y) return;
   const distance = (enemy.x - player.x) * player.face;
-  if (distance >= -14 && distance <= weapon.reach + 12 * enemy.spec.size) hurtEnemy(weapon.damage, weapon.colour);
+  const reach = weapon.reach+(enemy.spec.boss ? targetRadius(enemy)*.7 : 12*enemy.spec.size);
+  if (distance >= -14 && distance <= reach) hurtEnemy(weapon.damage,weapon.colour);
 }
 
 function act(action) {
@@ -610,7 +647,8 @@ function landAttack(target, range) {
   target.connected = true;
   const avoided = target.move === 'high' ? (player.duck || player.y > 59 * target.spec.size) : player.y > 24;
   if (avoided || player.dodge > 0) { evade(); return; }
-  hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : target.spec.damage ?? weapons[target.spec.weapon].damage);
+  const damage = target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : target.spec.damage ?? weapons[target.spec.weapon].damage;
+  hurtPlayer(damage+Number(target.type === 'heart' && target.bossPhase === 2));
 }
 
 function nearbyObject() {
@@ -722,12 +760,12 @@ function diveStep(previousX, previousY) {
   if (!player.diving) return;
   const target = enemy;
   const blade = 17;
-  const top = target ? target.y + 62 * target.spec.size : 0;
+  const top = target ? diveTargetHeight(target) : 0;
   const crossed = target && previousY >= top && player.y-blade <= top;
   if (crossed) {
     const span = previousY-player.y+blade;
     const contactX = previousX+(player.x-previousX)*clamp((previousY-top)/span,0,1);
-    if (Math.abs(contactX-target.x) <= 18+20*target.spec.size) {
+    if (Math.abs(contactX-target.x) <= targetRadius(target)) {
       player.diving = false;
       player.platform = null;
       player.y = Math.max(player.y,top+4);
@@ -772,16 +810,17 @@ function enemyStep(dt) {
     return;
   }
   const distance = player.x - target.x;
-  const range = 45 + target.spec.size * 21;
+  const range = 45 + target.spec.size*21 + (target.spec.boss ? 21 : 0);
   const difficulty = kills / encounters.length;
   target.clock -= dt;
   const windup = byId('windup');
   windup.hidden = target.phase !== 'windup';
   if (target.phase === 'approach') {
     target.face = Math.sign(distance) || target.face;
-    const moveList = target.enraged ? ['quake','lunge','high','quake','low'] : (kills >= 8 && lateMoves[target.type]) || target.spec.moves;
+    const moveList = target.type === 'heart' ? heartPatterns[target.bossPhase] :
+      target.bossPhase ? ['quake','lunge','high','quake','low'] : (kills >= 8 && lateMoves[target.type]) || target.spec.moves;
     const nextMove = moveList[target.moveIndex % moveList.length];
-    const triggerRange = nextMove === 'quake' ? 245 : nextMove === 'lunge' ? range + 42 : range;
+    const triggerRange = nextMove === 'quake' || nextMove === 'barrage' ? 245 : nextMove === 'lunge' ? range+42 : range;
     if (Math.abs(distance) > triggerRange) {
       target.x += target.face * target.spec.pace * (1 + difficulty * .48) * dt;
       target.moving = true;
@@ -790,8 +829,12 @@ function enemyStep(dt) {
       target.phase = 'windup';
       target.moveIndex++;
       target.move = nextMove;
-      target.windup = nextMove === 'quake' ? .82 : target.type === 'zombie' ? (target.enraged ? .52 : .72) : .82 - difficulty * .29;
+      target.windup = nextMove === 'barrage' ? .85 : nextMove === 'quake' ? .78 :
+        target.spec.boss ? .72-.08*target.bossPhase : .82-difficulty*.29;
       target.clock = target.windup;
+      if (nextMove === 'barrage') {
+        for (const offset of [-94,0,94]) rootfalls.push({ x:Math.max(35,player.x+offset), clock:target.windup });
+      }
       showHint(moves[nextMove].advice, target.clock + .32);
     }
   } else if (target.phase === 'windup') {
@@ -802,7 +845,12 @@ function enemyStep(dt) {
       target.connected = false;
       windup.hidden = true;
       if (target.move === 'quake') {
-        for (const direction of [-1,1]) waves.push({ x:target.x, direction, life:.82 });
+        const count = target.type === 'heart' ? target.bossPhase+1 : 1;
+        for (let pulse = 0; pulse < count; pulse++) {
+          for (const direction of [-1,1]) {
+            waves.push({ x:target.x, direction, life:1, delay:pulse*.23, damage:target.type === 'heart' ? 4 : 3 });
+          }
+        }
         shake = .32;
         burst(target.x,12,'#e5bcff',18);
         chime('quake');
@@ -813,10 +861,38 @@ function enemyStep(dt) {
       target.x += target.face * 320 * dt;
       target.moving = true;
     }
-    if (target.move !== 'quake') landAttack(target,range);
-    if (target.clock <= 0) { target.phase = 'recover'; target.clock = .63 - difficulty * .23; }
+    if (target.move !== 'quake' && target.move !== 'barrage') landAttack(target,range);
+    if (target.clock <= 0) {
+      target.phase = 'recover';
+      target.clock = target.type === 'heart' ? .50-.07*target.bossPhase : .63-difficulty*.23;
+    }
   } else if (target.phase === 'recover' && target.clock <= 0) target.phase = 'approach';
   target.x = Math.max(35, target.x);
+}
+
+function updateProjectiles(dt) {
+  for (const shot of projectiles) {
+    const weapon = weapons[shot.key];
+    const travel = Math.min(shot.range,weapon.throwSpeed*dt);
+    const dx = shot.direction*travel;
+    const dy = shot.vy*dt;
+    if (mode === 'playing' && enemy && travel > 0) {
+      const fraction = clamp((enemy.x-shot.x)/dx,0,1);
+      const y = shot.y+dy*fraction;
+      if (Math.abs(shot.x+dx*fraction-enemy.x) < targetRadius(enemy) && y >= Math.max(0,enemy.y-12) &&
+        y <= diveTargetHeight(enemy)+24) {
+        shot.range = 0;
+        hurtEnemy(weapon.damage,weapon.colour);
+        continue;
+      }
+    }
+    shot.x += dx;
+    shot.y += dy;
+    shot.angle += shot.direction*14*dt;
+    shot.vy -= weapon.gravity*dt;
+    shot.range -= travel;
+  }
+  projectiles = projectiles.filter(shot => shot.range > 0 && shot.y > 0);
 }
 
 function update(dt) {
@@ -861,7 +937,8 @@ function update(dt) {
     if (player.inventory.includes(pickup.weapon)) continue;
     player.inventory.push(pickup.weapon);
     player.slot = player.inventory.length - 1;
-    showHint(`${weapons[pickup.weapon].name} collected. Swap to change weapons.`);
+    showHint(pickup.weapon === 'axe' ? 'Axe collected. Press Attack to throw it.' :
+      `${weapons[pickup.weapon].name} collected. Swap to change weapons.`);
     chime('pickup');
     refreshHud();
   }
@@ -882,32 +959,39 @@ function update(dt) {
   }
   if (held('attack')) attack();
   if (mode !== 'playing') return;
-  for (const shot of projectiles) {
-    const previousX = shot.x;
-    shot.x += shot.direction * 470 * dt;
-    shot.range -= 470 * dt;
-    if (mode === 'playing' && enemy && shot.y >= enemy.y-12 && shot.y <= enemy.y+53*enemy.spec.size && Math.min(Math.abs(shot.x - enemy.x), Math.abs(previousX - enemy.x)) < 27 * enemy.spec.size) {
-      shot.range = 0;
-      hurtEnemy(weapons.poison.damage, weapons.poison.colour);
-    }
-  }
-  projectiles = projectiles.filter(shot => shot.range > 0);
+  updateProjectiles(dt);
   if (enemy && mode === 'playing') enemyStep(dt);
   for (const wave of waves) {
+    if (wave.delay > 0) { wave.delay -= dt; continue; }
     wave.x += wave.direction * 398 * dt;
     wave.life -= dt;
     if (mode !== 'playing' || Math.abs(wave.x-player.x) >= 21 || wave.passed) continue;
     wave.passed = true;
     if (player.y > 27 || player.dodge > 0) evade();
-    else hurtPlayer(3);
+    else hurtPlayer(wave.damage);
   }
   waves = waves.filter(wave => wave.life > 0);
+  for (const fall of rootfalls) {
+    fall.clock -= dt;
+    if (mode !== 'playing' || fall.clock > 0 || fall.hit || Math.abs(fall.x-player.x) >= 32) continue;
+    fall.hit = true;
+    hurtPlayer(4);
+  }
+  rootfalls = rootfalls.filter(fall => fall.clock > -.28);
   for (const label of labels) { label.life -= dt; label.y += 35 * dt; }
   labels = labels.filter(label => label.life > 0);
+  updateParticles(dt);
+}
+
+function updateParticles(dt) {
   for (const particle of particles) {
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
-    particle.vy -= 440 * dt;
+    particle.vy -= (particle.blood ? 635 : 440)*dt;
+    if (particle.blood && particle.y < 4) {
+      particle.y = 4;
+      particle.vx = particle.vy = 0;
+    }
     particle.life -= dt;
   }
   particles = particles.filter(particle => particle.life > 0);
@@ -946,7 +1030,9 @@ function gradient(top, bottom, start = 0, end = 430) {
 
 function chapterScenery(level) {
   const [sky,light,far,trail,accent] = level.palette;
-  box(0,0,width,430,gradient(sky,light));
+  const skyTop = ground-ground/viewZoom;
+  const floorBottom = ground+91/viewZoom;
+  box(0,skyTop,width,floorBottom-skyTop,gradient(sky,light,skyTop,ground));
   const backdrop = camera*.44;
   for (let n = Math.floor(backdrop/145)-1; n < (backdrop+width)/145+2; n++) {
     const x = n*145-backdrop;
@@ -972,7 +1058,7 @@ function chapterScenery(level) {
       ellipse(x+j*30,202+(n*13+j*27+135)%115+flicker,2,2,accent);
     }
   }
-  box(0,ground,width,91,gradient(far,trail,ground,430));
+  box(0,ground,width,floorBottom-ground,gradient(far,trail,ground,floorBottom));
   box(0,ground,width,3,accent+'99');
   for (let n = Math.floor(camera/44)-1; n < (camera+width)/44+2; n++) {
     const x = n*44-camera;
@@ -1073,8 +1159,11 @@ function drawChapterObjects() {
 function scenery() {
   const castle = lair;
   const stage = forestStage();
-  const enraged = enemy?.enraged;
-  box(0,0,width,430,castle ? gradient('#211d32',enraged ? '#754552' : '#554253') : gradient(...stage.sky));
+  const enraged = enemy?.bossPhase;
+  const skyTop = ground-ground/viewZoom;
+  const floorBottom = ground+91/viewZoom;
+  const sky = castle ? ['#211d32',enraged ? '#754552' : '#554253'] : stage.sky;
+  box(0,skyTop,width,floorBottom-skyTop,gradient(...sky,skyTop,ground));
   const moon = width * .77;
   ellipse(moon,102,68,68,castle ? '#e5ae7c17' : '#e5e4a421');
   ellipse(moon,102,49,49,castle ? (enraged ? '#f4a086' : '#eeb98e') : '#e6e4b1');
@@ -1141,7 +1230,7 @@ function scenery() {
     }
   }
   const trail = castle ? ['#4e4354','#201c29'] : stage.trail;
-  box(0,ground,width,430-ground,gradient(...trail,ground,430));
+  box(0,ground,width,floorBottom-ground,gradient(...trail,ground,floorBottom));
   box(0,ground,width,3,castle ? '#8d7582' : '#97a574');
   const offset = Math.floor(camera / 45);
   for (let n = offset - 1; n < offset + width / 45 + 2; n++) {
@@ -1243,14 +1332,17 @@ function drawWeapon(key, x, y, angle) {
 function actor(x, y, face, type, active) {
   const spec = creatures[type];
   type = spec?.art ?? type;
-  const scale = spec?.size ?? 1;
-  const fur = spec?.colour ?? '#ecd7ac';
+  const scale = spec?.visualScale ?? spec?.size ?? 1;
+  const wounds = type === 'hero' ? (active.hearts <= 3 ? 3 : active.hearts <= 7 ? 2 : active.hearts <= 11 ? 1 : 0) : 0;
+  const fur = spec?.colour ?? ['#ecd7ac','#dfc59c','#cdb290','#b8a497'][wounds];
   const bob = type === 'hero' && active.duck ? 0 : Math.sin(elapsed * 10 + x * .035) * 1.35;
   const crouch = type === 'hero' && active.duck;
-  const stride = (active.moving && y === 0 ? Math.sin(elapsed*19)*5 : 0);
+  const stride = (active.moving && y === 0 ? Math.sin(elapsed*19)*(5-wounds) : 0);
+  if (type === 'hero' && active.hearts <= 3) ellipse(x-camera,ground+5,36,9,'#69233361');
   ellipse(x - camera,ground + 5,25 * scale,5 * scale,'#10191a64');
   ctx.save();
   ctx.translate(x-camera,ground-y+bob);
+  if (wounds >= 2 && y === 0 && !active.diving) ctx.rotate(face*(active.hearts === 0 ? .83 : .04*wounds));
   ctx.scale(scale * face,scale * (crouch || active.dodge > 0 ? .57 : 1));
   if (active.flash > 0 || (active.invulnerable > 0 && Math.floor(active.invulnerable * 16) % 2)) ctx.globalAlpha = .55;
   const edge = '#22232a';
@@ -1271,6 +1363,15 @@ function actor(x, y, face, type, active) {
     ellipse(7,-18,14,13,'#fff1ce');
     box(-19,-30,37,7,'#a74e4e',4);
     shape('#c56a5b',[[-14,-27],[-31,-23],[-22,-17],[-15,-22]]);
+    if (wounds >= 1) {
+      shape('#9a3248',[[-15,-22],[-6,-19],[-12,-13],[-13,-17]]);
+      ellipse(-9,-10,2,3,'#a5384b');
+    }
+    if (wounds >= 2) {
+      shape('#a54452',[[1,-22],[12,-17],[9,-12],[4,-16]]);
+      ellipse(6,-7,2.4,3.8,'#a7374a');
+    }
+    if (wounds === 3) ellipse(-12,-5,5,2,'#982d45');
   }
   if (type === 'hero' || type === 'bunny') {
     ctx.save();
@@ -1318,8 +1419,8 @@ function actor(x, y, face, type, active) {
     box(-17,-57,35,30,fur,7);
     shape('#62546c',[[-19,-53],[-23,-67],[-10,-62],[-4,-74],[4,-63],[14,-74],[20,-58],[21,-53]],edge);
     box(-19,-54,39,6,'#79637c',2);
-    ellipse(6,-45,3,3,active.enraged ? '#ff9b9d' : '#fee792');
-    ellipse(16,-45,2,2,active.enraged ? '#ff9b9d' : '#fee792');
+    ellipse(6,-45,3,3,active.bossPhase ? '#ff9b9d' : '#fee792');
+    ellipse(16,-45,2,2,active.bossPhase ? '#ff9b9d' : '#fee792');
     box(6,-38,13,2,edge,1);
     box(13,-37,3,3,'#f5e8bf');
     box(-12,-45,7,3,'#607158',1);
@@ -1329,8 +1430,9 @@ function actor(x, y, face, type, active) {
     ellipse(17,-34,10,7,type === 'wolf' ? '#c2ccd0' : '#f7e6c6');
     ellipse(25,-37,3.6,2.8,edge);
     if (type === 'boar') shape('#eee0c0',[[15,-32],[28,-31],[31,-40],[32,-31],[28,-25],[16,-26]],edge);
-    ellipse(11,-43,3.3,4.3,edge);
-    ellipse(12,-44,1.1,1.2,'#fff6dd');
+    ellipse(11,-43,3.3,wounds === 3 ? 1.4 : 4.3,edge);
+    if (wounds < 3) ellipse(12,-44,1.1,1.2,'#fff6dd');
+    if (wounds >= 2) ellipse(17,-38,3.2,1.8,'#ad4855');
     if (type !== 'hero') shape(edge,[[5,-49],[16,-46],[17,-43],[5,-46]]);
   }
   const key = type === 'hero' ? active.inventory[active.slot] : spec.weapon;
@@ -1339,8 +1441,10 @@ function actor(x, y, face, type, active) {
     shape('#f7d89566',[[3,-2],[8,-74],[16,-84],[29,-24],[24,5]]);
     box(14,-65,3,40,'#ffeec199',1);
     drawWeapon('dagger',17,-12,Math.PI);
-  } else if (key) drawWeapon(key,23,-18,swinging ? 1.45 : active.phase === 'windup' ? -.58 : .34);
-  if (swinging && key !== 'poison' && !active.diving) {
+  } else if (key && !(type === 'hero' && key === 'axe' && swinging)) {
+    drawWeapon(key,23,-18,swinging ? 1.45 : active.phase === 'windup' ? -.58 : .34);
+  }
+  if (swinging && !(key && weapons[key].throwSpeed && type === 'hero') && !active.diving) {
     ctx.beginPath();
     ctx.arc(19,-19,38,-1.14,.64);
     ctx.lineWidth = 3;
@@ -1348,8 +1452,15 @@ function actor(x, y, face, type, active) {
     ctx.stroke();
   }
   ctx.restore();
+  if (spec?.boss) {
+    const markY = ground-diveTargetHeight(active);
+    const radius = 11/viewZoom;
+    const hue = active.bossPhase ? '#ffab93' : '#ffdf9e';
+    ellipse(x-camera,markY,1.55*radius,1.55*radius,hue+'35');
+    shape(hue,[[x-camera,markY-radius],[x-camera+radius*.66,markY],[x-camera,markY+radius],[x-camera-radius*.66,markY]],'#503846');
+  }
   if (active.phase === 'windup') {
-    const top = ground - scale * (type === 'bunny' ? 88 : 80);
+    const top = spec?.boss ? ground-diveTargetHeight(active)-28/viewZoom : ground-scale*(type === 'bunny' ? 88 : 80);
     ellipse(x-camera,top,10,10,moves[active.move].colour);
     box(x-camera-1,top-5,2,6,'#572b30',1);
     ellipse(x-camera,top+4,1.2,1.2,'#572b30');
@@ -1364,9 +1475,12 @@ function render() {
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
   }
-  const scale = pixelHeight / 430;
+  const targetZoom = enemy?.spec.boss ? (enemy.type === 'heart' ? .35 : .67) : 1;
+  viewZoom += (targetZoom-viewZoom)*.15;
+  const scale = pixelHeight*viewZoom/430;
   width = pixelWidth / scale;
-  ctx.setTransform(scale,0,0,scale,0,0);
+  camera = Math.max(0,player.x-width*.36);
+  ctx.setTransform(scale,0,0,scale,0,pixelHeight*ground/430-scale*ground);
   if (chapter >= 0) {
     chapterScenery(chapters[chapter]);
     drawLedges();
@@ -1392,17 +1506,29 @@ function render() {
     drawWeapon(pickup.weapon,x,y,.38);
   }
   for (const shot of projectiles) {
-    ellipse(shot.x-camera,ground-shot.y,8,5,'#b7f18a');
-    ellipse(shot.x-camera-shot.direction*9,ground-shot.y,6,2,'#a5ed7288');
+    if (shot.key === 'axe') drawWeapon('axe',shot.x-camera,ground-shot.y,shot.angle);
+    else {
+      ellipse(shot.x-camera,ground-shot.y,8,5,'#b7f18a');
+      ellipse(shot.x-camera-shot.direction*9,ground-shot.y,6,2,'#a5ed7288');
+    }
   }
   for (const wave of waves) {
+    if (wave.delay > 0) continue;
     const x = wave.x-camera;
     ellipse(x,ground-7,22,9,'#e4b7ff54');
     shape('#ddb2ff',[[x-19,ground],[x-7,ground-5],[x+wave.direction*5,ground-20],[x+12,ground-5],[x+19,ground]]);
   }
+  for (const fall of rootfalls) {
+    const x = fall.x-camera;
+    ellipse(x,ground-2,33,7,fall.clock > 0 ? '#f69cb680' : '#f5b0b9a0');
+    if (fall.clock > .32) continue;
+    const y = ground-Math.max(0,fall.clock)*980;
+    shape('#aa607e',[[x-20,y-40],[x+6,y-52],[x+14,y-23],[x+24,y-18],[x+1,y+3],[x-15,y-9]],'#4a304d');
+  }
   for (const particle of particles) {
     ctx.globalAlpha = Math.min(1,particle.life * 4);
-    ellipse(particle.x-camera,ground-particle.y,3,2,particle.colour);
+    ellipse(particle.x-camera,ground-particle.y,particle.blood ? (particle.y === 4 ? 5 : 3.4) : 3,
+      particle.blood && particle.y > 4 ? 3 : 2,particle.colour);
   }
   ctx.globalAlpha = 1;
   if (mode === 'title') {
@@ -1494,6 +1620,10 @@ function frame(now) {
   const dt = Math.min((now - previous) / 1000,.025);
   previous = now;
   if (mode === 'playing') update(dt);
+  if (mode === 'lost' && particles.length) {
+    shake = Math.max(0,shake-dt);
+    updateParticles(dt);
+  }
   if (mode === 'title') elapsed += dt;
   render();
   requestAnimationFrame(frame);

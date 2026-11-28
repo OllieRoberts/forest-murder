@@ -2,7 +2,7 @@
 
 [Play The Forest Murder](https://ollieroberts.github.io/forest-murder/)
 
-Fight across ten levels, from the Moonlit Woods to the Heartwood. Start with a dagger, collect five weapons with different attack speeds, and learn to spot the monsters waiting in the trees. Every level ends with a large boss. Bosses gain ground shockwaves at half health.
+Fight across ten levels, from the Moonlit Woods to the Heartwood. Start with a dagger, collect five weapons with different attack speeds, and learn to spot the monsters waiting in the trees. Every level ends with a boss twice its former size and about 60% more health. The final Hollow Heart is four times its former size, has 90 hearts and attacks in three phases. Watch for falling roots and a triple shockwave. Aim downward stabs at the glowing mark.
 
 | Level | End boss |
 | --- | --- |
@@ -19,7 +19,7 @@ Fight across ten levels, from the Moonlit Woods to the Heartwood. Start with a d
 
 Every level now has seven or eight encounters before its boss. The Haunted Castle has seven fights on the way to the Zombie, and the six post-castle levels each have seven fights, two camps and three objectives before the boss. Drain both sections of the tunnels, rescue stranded creatures, ring the tower bell and light the way through the marsh. Some tasks sit on high ledges. Defeat the boss to unlock the next level.
 
-Double-jump above an enemy, then hold Down to plunge. A clean hit from above deals six hearts of damage once and bounces you clear. The dive uses the bunny’s dagger even while another weapon is equipped.
+Double-jump above an enemy, then hold Down to plunge. A clean hit from above deals six hearts of damage once and bounces you clear. The dive uses the bunny’s dagger even while another weapon is equipped. Select the axe and use your usual Attack control to throw a spinning axe. Normal attack rates are unchanged. The bunny visibly bruises and bleeds as hearts are lost, and heals at camps.
 
 Lantern camps restore your 15 hearts and save your progress for the current attempt. When a new post-castle level unlocks, the title screen can resume from that level on the same browser. Earlier unlocks still work. The longer missions have their own completion times. The original castle record can still unlock the post-castle route.
 
@@ -44,7 +44,7 @@ On touchscreens, tap **Jump** twice and hold **Duck** to stab downward. Use **He
 | Weapon | Hearts of damage | Seconds between attacks |
 | --- | ---: | ---: |
 | Dagger | 1 | 0.23 |
-| Axe | 1 | 0.27 |
+| Axe (thrown with Attack) | 1 | 0.27 |
 | Chainsaw | 2 | 0.29 |
 | Sword | 3 | 0.50 |
 | Poison | 2 | 0.65 |
