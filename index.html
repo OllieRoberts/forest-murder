@@ -37,6 +37,8 @@ progress { display:block; width:min(140px,25vw); height:8px; accent-color:#ed887
 #progress-path i.camp { outline:1px solid #d6b678; }
 #record { display:block; margin-top:13px; color:var(--gold); }
 #hint { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); margin:0; width:max-content; max-width:calc(100% - 24px); text-align:center; color:var(--paper); background:#15201deb; border:1px solid var(--line); border-radius:10px; padding:6px 13px; pointer-events:none; }
+#interact { position:absolute; bottom:58px; left:50%; transform:translateX(-50%); width:max-content; max-width:95%; padding:4px 11px; margin:0; color:#211b17; background:var(--gold); border-radius:8px; font-weight:700; pointer-events:none; }
+h1:focus { outline:none; }
 .overlay { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(90deg,#111e1ae8 0%,#111e1ab7 45%,#111e1a10 100%); padding:24px clamp(20px,7vw,76px); }
 .panel { width:100%; }
 .kicker { color:var(--gold); letter-spacing:.17em; font-size:12px; font-weight:800; text-transform:uppercase; }
@@ -67,22 +69,23 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
     </div>
     <div id="enemy" hidden><b id="enemyName"></b><progress id="enemyLife" aria-label="Enemy hearts"></progress><progress id="windup" aria-label="Enemy attack wind-up" max="1" hidden></progress></div>
     <p id="hint" role="status" hidden></p>
+    <p id="interact" hidden></p>
     <div id="overlay" class="overlay">
       <div class="panel">
         <div id="kicker" class="kicker">An adventure after dark</div>
-        <h1 id="title">The Forest<br>Murder</h1>
-        <p id="description">Fight through three stretches of forest, rest at the lantern camps and face the Castle Zombie.</p>
-        <div class="panel-actions"><button id="start" type="button" class="primary">Enter the forest</button><button id="restart" type="button" hidden>Start fresh</button></div>
+        <h1 id="title" tabindex="-1">The Forest<br>Murder</h1>
+        <p id="description">Fight your way to the haunted castle, then follow the trail below it to lift the forest’s curse.</p>
+        <div class="panel-actions"><button id="start" type="button" class="primary">Enter the forest</button><button id="expedition" type="button" hidden>Continue after castle</button><button id="restart" type="button" hidden>Start fresh</button></div>
         <small id="record" hidden></small>
       </div>
     </div>
   </section>
   <div class="touch" aria-label="Touch controls">
     <div><button data-action="left" aria-label="Move left">◀</button><button data-action="right" aria-label="Move right">▶</button><button data-action="duck">Duck</button></div>
-    <div><button data-action="jump">Jump</button><button data-action="dodge">Dodge</button><button data-action="attack">Attack</button><button data-action="swap">Swap</button></div>
+    <div><button data-action="jump">Jump</button><button data-action="dodge">Dodge</button><button data-action="attack">Attack</button><button data-action="swap">Swap</button><button data-action="interact" id="touch-interact" hidden>Help / Use</button></div>
   </div>
   <div class="controls" aria-label="Keyboard controls">
-    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Cycle weapons</span><span><kbd>1–5</kbd> Select weapon</span><span><kbd>Esc</kbd> Pause</span>
+    <span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>↓</kbd> Duck</span><span><kbd>Shift</kbd> Dodge</span><span><kbd>Space</kbd> Attack</span><span><kbd>Q</kbd> Cycle weapons</span><span><kbd>1–5</kbd> Select weapon</span><span><kbd>E</kbd> Help / use</span><span><kbd>Esc</kbd> Pause</span>
   </div>
 </main>
 <script>
@@ -90,6 +93,7 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
 const byId = id => document.getElementById(id);
 const canvas = byId('scene');
 const ctx = canvas.getContext('2d');
+const touchScreen = window.matchMedia?.('(any-pointer: coarse)');
 const weapons = {
   dagger: { name:'Dagger', damage:1, reach:52, cooldown:.23, colour:'#c8dce4' },
   axe: { name:'Axe', damage:1, reach:72, cooldown:.27, colour:'#edc485' },
@@ -102,7 +106,33 @@ const creatures = {
   wolf: { name:'Wolf', hearts:7, weapon:'axe', pace:122, size:1.17, colour:'#8a9fb4', moves:['low','high'] },
   bunny: { name:'Big Bunny', hearts:9, weapon:'chainsaw', pace:100, size:1.40, colour:'#ae83ab', moves:['lunge','low'] },
   zombie: { name:'Castle Zombie', hearts:20, pace:112, size:2.18, colour:'#98b883', moves:['high','low','lunge'] },
+  eel: { name:'Tunnel Eel', hearts:11, pace:102, size:1.36, colour:'#5bbdac', moves:['lunge','low','lunge'], damage:2 },
+  owl: { name:'Cursed Owl', hearts:14, pace:128, size:1.43, colour:'#b197bd', moves:['high','lunge','high','low'], damage:2 },
+  keeper: { name:'Bell Keeper', hearts:24, pace:113, size:1.87, colour:'#b89461', moves:['low','lunge','high','quake'], damage:3 },
 };
+const chapters = [
+  {
+    name:'Flooded Tunnels', intro:'The zombie was guarding a passage. Below the castle, a mole calls for help.',
+    hint:'Find the sluice wheel. When the pipes start bubbling, get clear or dodge.',
+    enemy:'eel', arena:960, exit:1450, palette:['#142b36','#3c6967','#233f4b','#1a2f35','#76cece'],
+    hazards:[{x:330,offset:.4},{x:490,offset:1.65},{x:640,offset:.9}],
+    objects:[{ x:740, type:'wheel', prompt:'Open the sluice' },{ x:1250, type:'mole', prompt:'Free the trapped mole' }],
+  },
+  {
+    name:'Hollow Canopy', intro:'The mole opens a passage into the treetops. Two owlets are stranded there.',
+    hint:'Duck under swooping bats. Look for the owlets by the trail.',
+    enemy:'owl', arena:1020, exit:1510, palette:['#252945','#66648b','#373651','#2c2945','#d9b4ff'],
+    hazards:[{x:345,offset:1.1},{x:640,offset:.6},{x:825,offset:1.8}],
+    objects:[{ x:530, type:'owlet', prompt:'Help the first owlet' },{ x:1320, type:'owlet', prompt:'Help the second owlet' }],
+  },
+  {
+    name:'Bell Tower', intro:'With the owlets safe, the path to the bell is open. Ring it to lift the forest’s curse.',
+    hint:'Keep moving when you see a warning on the floor. Defeat the Bell Keeper to reach the bell.',
+    enemy:'keeper', arena:940, exit:1370, palette:['#342b39','#80604f','#4b3c48','#31283a','#ffcc86'],
+    hazards:[{x:295,offset:.6},{x:430,offset:1.4},{x:585,offset:.2},{x:719,offset:2}],
+    objects:[{ x:1280, type:'bell', prompt:'Ring the bell' }],
+  },
+];
 const encounters = ['fox','wolf','bunny','fox','wolf','fox','bunny','wolf','bunny','fox','wolf','bunny','wolf'];
 const caches = [{ x:290, weapon:'axe' }, { x:500, weapon:'poison' }];
 const camps = [4,8].map(after => ({ after, x:660 + after * 300 }));
@@ -135,7 +165,16 @@ let width = 1040;
 let mode = 'title';
 let player, enemy, pickups, projectiles, particles, kills, camera, lair, hintTime, shake, elapsed;
 let labels, waves, checkpoint, retries, arenaTime, audio, bestTime, warnedThorns;
+let chapter = -1, chapterTime, helped, champion, nextChapter, trailSave, fullBest, resumed;
 try { bestTime = Number(localStorage.getItem('forest-murder-best-time')) || 0; } catch {}
+try {
+  fullBest = Number(localStorage.getItem('forest-murder-adventure-time')) || 0;
+  const saved = JSON.parse(localStorage.getItem('forest-murder-chapter'));
+  if (Number.isInteger(saved?.index) && chapters[saved.index] && Array.isArray(saved.inventory) &&
+      saved.inventory.length && saved.inventory.every(key => Object.hasOwn(weapons,key)) &&
+      Number.isInteger(saved.slot) && saved.inventory[saved.slot]) trailSave = saved;
+} catch {}
+if (!trailSave && bestTime) trailSave = { index:0, inventory:Object.keys(weapons), slot:2 };
 
 function chime(cue) {
   if (!audio || byId('sound').getAttribute('aria-pressed') !== 'true') return;
@@ -178,12 +217,15 @@ function freshRun() {
   warnedThorns = false;
   kills = camera = hintTime = shake = elapsed = retries = arenaTime = 0;
   lair = false;
-  byId('record').hidden = !bestTime;
-  byId('record').textContent = bestTime ? `Fastest uninterrupted clear · ${clockText(bestTime)}` : '';
+  chapter = -1;
+  nextChapter = null;
+  helped = new Set();
+  champion = resumed = false;
+  updateRecord();
 }
 
 function saveCheckpoint() {
-  checkpoint = { x:player.x, kills, lair, inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
+  checkpoint = { x:player.x, kills, lair, chapter, inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
 }
 
 function restoreCheckpoint() {
@@ -192,6 +234,10 @@ function restoreCheckpoint() {
   enemy = null;
   kills = saved.kills;
   lair = saved.lair;
+  chapter = saved.chapter;
+  chapterTime = 0;
+  helped.clear();
+  champion = false;
   pickups = saved.pickups.map(item => ({ ...item }));
   Object.assign(player,{ x:saved.x, inventory:[...saved.inventory], slot:saved.slot, hearts:15,
     y:0, vy:0, face:1, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:.4, duck:false, moving:false });
@@ -199,7 +245,7 @@ function restoreCheckpoint() {
   retries++;
   if (lair) spawn('zombie',465);
   play();
-  showHint(lair ? 'The duel starts again. Watch for the ground smash.' : 'Back at the lantern camp. Head right.',4);
+  showHint(chapters[chapter]?.hint || (lair ? 'The duel starts again. Watch for the ground smash.' : 'Back at the lantern camp. Head right.'),4);
 }
 
 function showHint(message, seconds = 3) {
@@ -209,15 +255,29 @@ function showHint(message, seconds = 3) {
 }
 
 function showOverlay(kicker, title, description, button) {
+  clearInput();
   byId('kicker').textContent = kicker;
   byId('title').textContent = title;
   byId('description').textContent = description;
   byId('start').textContent = button;
   byId('restart').hidden = mode !== 'lost' || !checkpoint;
-  byId('record').hidden = !bestTime || mode === 'paused';
-  byId('record').textContent = bestTime ? `Fastest uninterrupted clear · ${clockText(bestTime)}` : '';
+  byId('expedition').hidden = true;
+  byId('interact').hidden = true;
+  updateRecord();
   byId('overlay').hidden = false;
-  byId('start').focus({ preventScroll:true });
+  byId('title').focus({ preventScroll:true });
+}
+
+function updateRecord() {
+  byId('record').hidden = !(fullBest || bestTime) || mode === 'paused';
+  byId('record').textContent = fullBest ? `Fastest full adventure · ${clockText(fullBest)}` :
+    bestTime ? `Fastest forest and castle · ${clockText(bestTime)}` : '';
+}
+
+function clearInput() {
+  keyCodes.clear();
+  pressed.clear();
+  pointers.clear();
 }
 
 function play() {
@@ -225,33 +285,31 @@ function play() {
   byId('overlay').hidden = true;
   byId('hud').hidden = false;
   byId('pause').hidden = false;
-  byId('start').blur();
+  byId('touch-interact').hidden = chapter < 0;
+  document.activeElement?.blur();
   refreshHud();
 }
 
 function begin() {
   if (mode === 'paused') { play(); return; }
+  if (mode === 'chapter') { enterChapter(nextChapter); return; }
   if (mode === 'lost' && checkpoint) { restoreCheckpoint(); return; }
   startFresh();
 }
 
 function startFresh() {
-  keyCodes.clear();
-  pressed.clear();
-  pointers.clear();
+  clearInput();
   freshRun();
   play();
   showHint('Head right. Walk over weapons to collect them.', 5);
 }
 
 function pause() {
-  keyCodes.clear();
-  pressed.clear();
-  pointers.clear();
+  clearInput();
   if (mode === 'paused') { play(); return; }
   if (mode !== 'playing') return;
   mode = 'paused';
-  showOverlay(lair ? 'The haunted castle' : 'The moonlit woods', 'Paused', 'Your bunny is safe while the game is paused.', 'Resume');
+  showOverlay(chapters[chapter]?.name || (lair ? 'The haunted castle' : forestStage().name), 'Paused', 'Your bunny is safe while the game is paused.', 'Resume');
 }
 
 function finish(won) {
@@ -259,25 +317,68 @@ function finish(won) {
   byId('hint').hidden = true;
   byId('pause').hidden = true;
   if (won) {
-    if (!retries && (!bestTime || arenaTime < bestTime)) {
-      bestTime = arenaTime;
-      try { localStorage.setItem('forest-murder-best-time', String(bestTime)); } catch {}
+    if (!resumed && !retries && (!fullBest || arenaTime < fullBest)) {
+      fullBest = arenaTime;
+      try { localStorage.setItem('forest-murder-adventure-time', String(fullBest)); } catch {}
     }
     chime('victory');
   }
-  const clearText = retries ? `Cleared in ${clockText(arenaTime)} with ${retries} ${retries === 1 ? 'retry' : 'retries'}.` : `You defeated all thirteen creatures and the Castle Zombie in ${clockText(arenaTime)}.`;
-  const lostText = lair ? 'The Castle Zombie won this round.' : `You defeated ${kills} of 13 forest creatures.`;
-  showOverlay(won ? 'Duel won' : 'Run ended', won ? 'Castle cleared!' : 'The forest wins',
-    won ? clearText : lostText, won || !checkpoint ? 'Play again' : lair ? 'Retry the duel' : 'Retry from camp');
+  const saved = chapters[chapter];
+  const clearText = `The bell rang, the curse lifted and the forest is safe. ${resumed ? 'Chapters played' : 'Adventure'} cleared in ${clockText(arenaTime)}.`;
+  const lostText = saved ? `Try ${saved.name} again from the entrance.` : lair ? 'The Castle Zombie won this round.' : `You defeated ${kills} of 13 forest creatures.`;
+  showOverlay(won ? 'Adventure complete' : 'Run ended', won ? 'The forest is free!' : 'The forest wins',
+    won ? clearText : lostText, won || !checkpoint ? 'Play again' : saved ? 'Retry level' : lair ? 'Retry the duel' : 'Retry from camp');
+}
+
+function chapterBreak(index, title) {
+  nextChapter = index;
+  mode = 'chapter';
+  byId('hint').hidden = byId('pause').hidden = true;
+  if (!trailSave || index >= trailSave.index) {
+    trailSave = { index, inventory:[...player.inventory], slot:player.slot };
+    try { localStorage.setItem('forest-murder-chapter', JSON.stringify(trailSave)); } catch {}
+  }
+  chime('victory');
+  showOverlay(`Next · ${chapters[index].name}`,title,chapters[index].intro,`Enter ${chapters[index].name}`);
+}
+
+function enterChapter(index) {
+  chapter = index;
+  lair = false;
+  chapterTime = 0;
+  helped.clear();
+  champion = false;
+  enemy = null;
+  pickups = [];
+  clearEffects();
+  Object.assign(player,{ x:108, y:0, vy:0, face:1, hearts:15, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, moving:false, duck:false });
+  camera = 0;
+  saveCheckpoint();
+  play();
+  showHint(chapters[index].hint,5);
+}
+
+function resumeAdventure() {
+  if (!trailSave) return;
+  clearInput();
+  freshRun();
+  resumed = true;
+  kills = encounters.length;
+  player.inventory = [...trailSave.inventory];
+  player.slot = trailSave.slot;
+  enterChapter(trailSave.index);
 }
 
 function refreshHud() {
   const current = weapons[player.inventory[player.slot]];
   byId('hearts').textContent = `♥ ${player.hearts} / 15`;
   byId('life').value = player.hearts;
-  byId('chapter').textContent = lair ? 'Haunted Castle' : forestStage().name;
-  const count = lair ? 'Zombie duel' : `${kills} / 13 defeated`;
+  const level = chapters[chapter];
+  byId('chapter').textContent = level?.name || (lair ? 'Haunted Castle' : forestStage().name);
+  const goals = ['Drain & rescue','Owlets helped','Ring the bell'];
+  const count = level ? `${goals[chapter]} · ${helped.size}/${level.objects.length}` : lair ? 'Zombie duel' : `${kills} / 13 defeated`;
   if (byId('count').textContent !== count) byId('count').textContent = count;
+  byId('progress-path').hidden = Boolean(level);
   for (const [index, pip] of [...byId('progress-path').children].entries()) pip.classList.toggle('cleared',index < kills);
   byId('weapon').textContent = current.name;
   byId('power').textContent = `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
@@ -336,7 +437,21 @@ function hurtEnemy(damage, colour) {
   }
   if (!target.hearts) {
     enemy = null;
-    if (target.type === 'zombie') { refreshHud(); finish(true); return; }
+    if (target.type === 'zombie') {
+      if (!retries && (!bestTime || arenaTime < bestTime)) {
+        bestTime = arenaTime;
+        try { localStorage.setItem('forest-murder-best-time',String(bestTime)); } catch {}
+      }
+      refreshHud();
+      chapterBreak(0,'Castle cleared!');
+      return;
+    }
+    if (chapter >= 0) {
+      champion = true;
+      showHint(`${target.spec.name} defeated. Check the trail for anyone who still needs help.`,4);
+      refreshHud();
+      return;
+    }
     kills++;
     if (!player.inventory.includes(target.spec.weapon)) pickups.push({ x:target.x, weapon:target.spec.weapon });
     const nextCamp = camps.some(camp => camp.after === kills);
@@ -376,6 +491,7 @@ function attack() {
 
 function act(action) {
   if (mode !== 'playing') return;
+  if (action === 'interact') helpNearby();
   if (action === 'attack') attack();
   if (action === 'jump' && player.y === 0) player.vy = 408;
   if (action === 'dodge' && player.dodgeWait <= 0) {
@@ -408,7 +524,73 @@ function landAttack(target, range) {
   target.connected = true;
   const avoided = target.move === 'high' ? (player.duck || player.y > 59) : player.y > 24;
   if (avoided || player.dodge > 0) { evade(); return; }
-  hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : weapons[target.spec.weapon].damage);
+  hurtPlayer(target.type === 'zombie' ? (target.move === 'lunge' ? 3 : 2) : target.spec.damage ?? weapons[target.spec.weapon].damage);
+}
+
+function nearbyObject() {
+  return chapters[chapter]?.objects.find(object => !helped.has(object) && Math.abs(player.x-object.x) <= 57 && player.y < 32);
+}
+
+function helpNearby() {
+  const object = nearbyObject();
+  if (!object) return;
+  if (!champion && ['mole','bell'].includes(object.type)) {
+    showHint(`Defeat the ${creatures[chapters[chapter].enemy].name} first.`);
+    return;
+  }
+  helped.add(object);
+  burst(object.x,35,'#f6db93',18);
+  chime('camp');
+  if (object.type === 'bell') { refreshHud(); finish(true); return; }
+  const message = object.type === 'wheel' ? 'The sluice is open. The water jets have stopped.' :
+    object.type === 'mole' ? 'The mole is free and shows you the way out.' :
+    helped.size === 2 ? 'Both owlets are safe.' : 'One owlet is safe. Look for the other ahead.';
+  showHint(message,4);
+  refreshHud();
+}
+
+function hazardState(hazard) {
+  const time = (chapterTime + hazard.offset) % 3.2;
+  return { warning:time >= 1.35 && time < 2.15, active:time >= 2.15 && time < 2.75, progress:clamp((time-2.15)/.60,0,1) };
+}
+
+function hazardPosition(hazard, state) {
+  if (chapter === 1) return { x:hazard.x+(state.progress-.5)*156, y:52+Math.abs(state.progress-.5)*76 };
+  if (chapter === 2) return { x:hazard.x, y:142*(1-state.progress) };
+  return { x:hazard.x, y:0 };
+}
+
+function updateChapter(dt) {
+  const level = chapters[chapter];
+  chapterTime += dt;
+  const drained = chapter === 0 && helped.has(level.objects[0]);
+  if (!drained) {
+    for (const hazard of level.hazards) {
+      const state = hazardState(hazard);
+      if (!state.active) continue;
+      const { x,y } = hazardPosition(hazard,state);
+      if (Math.abs(player.x-x) > 28) continue;
+      const bodyHeight = player.duck ? 32 : 69;
+      if (chapter === 0 || (y <= player.y+bodyHeight && y+17 >= player.y)) hurtPlayer(chapter === 2 ? 3 : 2);
+      if (mode !== 'playing') return;
+    }
+  }
+  if (!enemy && !champion && player.x >= level.arena-188 && (chapter !== 0 || drained)) spawn(level.enemy,level.arena);
+  if (chapter < chapters.length-1 && player.x >= level.exit-26) {
+    if (champion && helped.size === level.objects.length) {
+      chapterBreak(chapter+1,chapter === 0 ? 'Mole rescued!' : 'Owlets rescued!');
+      return;
+    }
+    if (hintTime <= 0) showHint(champion ? 'Someone still needs your help. Look back along the trail.' : 'Defeat the guardian to open the way.');
+  }
+  const object = nearbyObject();
+  const prompt = byId('interact');
+  prompt.hidden = !object;
+  if (object) {
+    const control = touchScreen?.matches ? 'Help / Use' : 'E';
+    const message = `${control} · ${object.prompt}`;
+    if (prompt.textContent !== message) prompt.textContent = message;
+  }
 }
 
 function enemyStep(dt) {
@@ -475,15 +657,17 @@ function update(dt) {
   player.duck = held('duck') && player.y === 0 && player.dodge <= 0;
   const speed = player.dodge > 0 ? player.face * 500 : direction * (player.duck ? 88 : 248);
   player.moving = speed !== 0;
-  player.x = clamp(player.x + speed * dt, 32, lair ? 1030 : forestEdge + 60);
+  const level = chapters[chapter];
+  const edge = level ? (chapter === 0 && !helped.has(level.objects[0]) ? 840 : level.exit) : lair ? 1030 : forestEdge + 60;
+  player.x = clamp(player.x + speed * dt,32,edge);
   player.y = Math.max(0, player.y + player.vy * dt);
   player.vy = player.y > 0 ? player.vy - 1120 * dt : 0;
   camera = Math.max(0, player.x - width * .33);
-  if (!lair && !warnedThorns && thorns[0]-player.x < 110) {
+  if (chapter < 0 && !lair && !warnedThorns && thorns[0]-player.x < 110) {
     warnedThorns = true;
     showHint('Brambles ahead · Jump over the thorns.',2);
   }
-  if (!lair && player.y < 22 && thorns.some(x => Math.abs(player.x-x) < 22)) {
+  if (chapter < 0 && !lair && player.y < 22 && thorns.some(x => Math.abs(player.x-x) < 22)) {
     hurtPlayer(1);
     if (mode !== 'playing') return;
   }
@@ -498,7 +682,10 @@ function update(dt) {
     refreshHud();
   }
   pickups = pickups.filter(pickup => !pickup.collected);
-  if (!lair && !enemy) {
+  if (level) {
+    updateChapter(dt);
+    if (mode !== 'playing') return;
+  } else if (!lair && !enemy) {
     const camp = camps.find(site => site.after === kills && checkpoint?.kills !== kills);
     const encounterX = 790 + kills * 300;
     if (camp && player.x >= camp.x - 18) {
@@ -518,7 +705,7 @@ function update(dt) {
     const previousX = shot.x;
     shot.x += shot.direction * 470 * dt;
     shot.range -= 470 * dt;
-    if (enemy && shot.y <= 51 * enemy.spec.size && Math.min(Math.abs(shot.x - enemy.x), Math.abs(previousX - enemy.x)) < 27 * enemy.spec.size) {
+    if (mode === 'playing' && enemy && shot.y <= 51 * enemy.spec.size && Math.min(Math.abs(shot.x - enemy.x), Math.abs(previousX - enemy.x)) < 27 * enemy.spec.size) {
       shot.range = 0;
       hurtEnemy(weapons.poison.damage, weapons.poison.colour);
     }
@@ -574,6 +761,118 @@ function gradient(top, bottom, start = 0, end = 430) {
   paint.addColorStop(0,top);
   paint.addColorStop(1,bottom);
   return paint;
+}
+
+function chapterScenery(level) {
+  const [sky,light,far,trail,accent] = level.palette;
+  box(0,0,width,430,gradient(sky,light));
+  const backdrop = camera*.44;
+  for (let n = Math.floor(backdrop/145)-1; n < (backdrop+width)/145+2; n++) {
+    const x = n*145-backdrop;
+    const height = 118+(n*59+240)%114;
+    if (chapter === 1) {
+      shape(far,[[x-21,ground],[x-12,ground-height],[x-53,ground-height-35],[x-17,ground-height-17],
+        [x-8,ground-height-83],[x+8,ground-height-34],[x+63,ground-height-57],[x+13,ground-height],[x+23,ground]]);
+      ellipse(x-16,ground-height-65,65,24,far);
+      ellipse(x+30,ground-height-47,53,19,far);
+    } else {
+      box(x,170,91,180,far,[45,45,0,0]);
+      box(x+10,182,71,164,sky,[35,35,0,0]);
+      for (let j = 0; j < 5; j++) box(x-24,195+j*30,24,3,'#ffffff16',1);
+      if (chapter === 0) shape(far,[[x-16,0],[x+43,0],[x+17,121],[x+7,64],[x-7,154]]);
+      else {
+        box(x+19,207,53,95,'#d6aa7840',[26,26,0,0]);
+        box(x+43,209,4,95,far);
+        box(x+23,248,46,4,far);
+      }
+    }
+    for (let j = 0; j < 4; j++) {
+      const flicker = Math.sin(elapsed*1.7+j+n)*8;
+      ellipse(x+j*30,202+(n*13+j*27+135)%115+flicker,2,2,accent);
+    }
+  }
+  box(0,ground,width,91,gradient(far,trail,ground,430));
+  box(0,ground,width,3,accent+'99');
+  for (let n = Math.floor(camera/44)-1; n < (camera+width)/44+2; n++) {
+    const x = n*44-camera;
+    if (chapter === 0) ellipse(x,ground+16+n%4*12,15,2,'#7dccca35');
+    else if (chapter === 1) box(x,ground+3,3,22,'#16192875',1);
+    else box(x,ground+8+n%3*16,31,3,'#f3bb8a30',2);
+  }
+}
+
+function drawChapterObjects() {
+  const level = chapters[chapter];
+  const accent = level.palette[4];
+  const drained = chapter === 0 && helped.has(level.objects[0]);
+  for (const hazard of level.hazards) {
+    const state = hazardState(hazard);
+    const position = hazardPosition(hazard,state);
+    const x = position.x-camera;
+    if (x < -80 || x > width+80) continue;
+    const centre = hazard.x-camera;
+    if (state.warning && !drained) {
+      ellipse(centre,ground-2,34+Math.sin(elapsed*25)*3,5,'#fac26baa');
+      if (chapter === 1) ellipse(centre-57,ground-98,7,5,'#f9ba73');
+    }
+    if (chapter === 0) {
+      box(x-14,ground-8,28,12,drained ? '#59625d' : '#7a9c95',4);
+      for (let lip = -10; lip < 14; lip+=7) box(x+lip,ground-6,3,6,'#203c45',1);
+    }
+    if (!state.active || drained) continue;
+    if (chapter === 0) {
+      const spread = 22 + 4*Math.sin(elapsed*40);
+      shape('#6bdcda8e',[[x-spread,ground],[x-13,ground-103],[x-2,ground-140],[x+12,ground-118],[x+spread,ground]]);
+      ellipse(x,ground-79,7,49,'#b7fff5aa');
+    } else if (chapter === 1) {
+      const y = ground-position.y;
+      const wings = Math.sin(elapsed*32)*11;
+      shape('#39273f',[[x-30,y-6-wings],[x-17,y-3],[x-7,y-7],[x,y-2],[x+8,y-8],
+        [x+18,y-2],[x+28,y-9+wings],[x+17,y+8],[x-17,y+7]],'#17505c');
+      ellipse(x,y,9,7,'#79547a');
+      ellipse(x+4,y-2,1.8,1.8,'#f8bd85');
+    } else {
+      const y = ground-position.y;
+      shape('#a8979d',[[x-16,y+8],[x-18,y-7],[x-8,y-15],[x+12,y-12],[x+19,y+7],[x+9,y+12]],'#533d4b');
+    }
+  }
+  for (const object of level.objects) {
+    const x = object.x-camera;
+    if (x < -55 || x > width+55) continue;
+    const done = helped.has(object);
+    ellipse(x,ground-24,34,36,done ? '#b4ec9430' : accent+'37');
+    if (object.type === 'wheel') {
+      box(x-12,ground-40,24,41,'#334b52',4);
+      ellipse(x,ground-37,19,19,done ? '#a5d7b3' : '#e8ab78');
+      ellipse(x,ground-37,13,13,'#3e5f63');
+      box(x-13,ground-39,26,4,'#c89165');
+      box(x-2,ground-50,4,26,'#c89165');
+    } else if (object.type === 'bell') {
+      box(x-31,ground-85,62,7,'#674753',3);
+      box(x-30,ground-85,6,84,'#674753',2);
+      box(x+24,ground-85,6,84,'#674753',2);
+      shape('#e8b869',[[x-9,ground-75],[x+9,ground-75],[x+19,ground-49],[x+22,ground-41],
+        [x-22,ground-41],[x-17,ground-50]],'#765246');
+      ellipse(x,ground-38,5,5,'#ffc787');
+    } else {
+      ellipse(x,ground-14,19,14,object.type === 'mole' ? '#9a6b69' : '#b49ac6');
+      ellipse(x,ground-27,15,13,object.type === 'mole' ? '#ba8b7b' : '#d8bdd1');
+      if (object.type === 'owlet') {
+        shape('#c08776',[[x-4,ground-26],[x+4,ground-26],[x,ground-20]]);
+      } else {
+        ellipse(x,ground-23,6,3,'#edb4ac');
+        if (!done) for (let bar = -19; bar <= 19; bar += 9) box(x+bar,ground-42,3,42,'#6f7783',1);
+      }
+      ellipse(x-6,ground-29,2,2,'#2f2733');
+      ellipse(x+6,ground-29,2,2,'#2f2733');
+    }
+    if (!done) ellipse(x,ground-64-Math.sin(elapsed*6)*3,3,3,accent);
+  }
+  if (chapter < chapters.length-1) {
+    const x = level.exit-camera;
+    box(x-34,ground-81,68,81,accent+'70',[33,33,0,0]);
+    box(x-27,ground-73,54,73,champion && helped.size === level.objects.length ? '#5f916b' : '#241f33',[27,27,0,0]);
+  }
 }
 
 function scenery() {
@@ -734,10 +1033,15 @@ function actor(x, y, face, type, active) {
   ctx.scale(scale * face,scale * (crouch || active.dodge > 0 ? .57 : 1));
   if (active.flash > 0 || (active.invulnerable > 0 && Math.floor(active.invulnerable * 16) % 2)) ctx.globalAlpha = .55;
   const edge = '#22232a';
-  if (type === 'fox' || type === 'wolf') {
+  if (type === 'eel') {
+    shape(fur,[[-3,-19],[-27,-16],[-46,-22],[-49,-39],[-59,-27],[-53,-10],[-32,-7],[-9,-11]],edge);
+  } else if (type === 'owl') {
+    const wing = active.moving ? Math.sin(elapsed*20)*12 : 0;
+    shape('#796783',[[-10,-31],[-44,-45-wing],[-37,-23],[-31,-11],[-15,-5],[3,-23]],edge);
+  } else if (type === 'fox' || type === 'wolf') {
     shape(fur,[[-10,-21],[-24,-19],[-40,-31],[-34,-9],[-21,-7],[-9,-12]],edge);
     if (type === 'fox') shape('#f0d9b1',[[-40,-31],[-35,-16],[-28,-17],[-24,-19]]);
-  } else if (type !== 'zombie') ellipse(-20,-14,9,9,'#f1e4cc');
+  } else if (type === 'hero' || type === 'bunny') ellipse(-20,-14,9,9,'#f1e4cc');
   ellipse(-9-stride,-3,12,5,'#2e2630');
   ellipse(13+stride,-3,12,5,'#2e2630');
   ellipse(0,-19,25,18,edge);
@@ -758,11 +1062,33 @@ function actor(x, y, face, type, active) {
     ellipse(8,-58,7,21,edge);
     ellipse(8,-58,5,18,fur);
     ellipse(8,-60,2.5,13,'#d49391');
-  } else if (type !== 'zombie') {
+  } else if (type === 'fox' || type === 'wolf' || type === 'owl') {
     shape(fur,[[-17,-45],[-18,-66],[-1,-49],[7,-48],[13,-65],[20,-45]],edge);
     shape('#b66f7c',[[9,-48],[14,-59],[17,-47]]);
   }
-  if (type === 'zombie') {
+  if (type === 'keeper') {
+    box(-22,-57,43,36,'#634855',5);
+    box(-18,-55,36,26,'#b99662',5);
+    box(-18,-45,36,9,'#493844',2);
+    ellipse(0,-41,2,2,'#ffcf85');
+    ellipse(11,-41,2,2,'#ffcf85');
+    shape('#c39a64',[[-24,-27],[-12,-29],[-2,-15],[11,-29],[26,-25],[24,-5],[-24,-5]],edge);
+    box(21,-24,9,24,'#79564d',3);
+  } else if (type === 'eel') {
+    ellipse(9,-31,23,13,edge);
+    ellipse(9,-31,21,11,fur);
+    shape('#95e8ce',[[0,-33],[9,-46],[19,-39],[22,-31]]);
+    ellipse(18,-35,3,3,'#32263e');
+    box(19,-28,11,2,'#346465',1);
+  } else if (type === 'owl') {
+    ellipse(4,-40,21,17,edge);
+    ellipse(4,-40,19,15,fur);
+    ellipse(0,-40,7,8,'#e4cfcc');
+    ellipse(14,-40,7,8,'#e4cfcc');
+    ellipse(2,-41,2.5,3,'#3b2a4b');
+    ellipse(15,-41,2.5,3,'#3b2a4b');
+    shape('#e9ad79',[[5,-38],[14,-38],[10,-31]]);
+  } else if (type === 'zombie') {
     shape('#5b4b61',[[-24,-9],[-23,-32],[-12,-35],[0,-24],[10,-35],[24,-27],[28,-13],[17,-4],[12,-9],[5,-5],[-6,-10],[-11,-4]],edge);
     box(-19,-58,38,35,edge,8);
     box(-17,-57,35,30,fur,7);
@@ -812,8 +1138,13 @@ function render() {
   const scale = pixelHeight / 430;
   width = pixelWidth / scale;
   ctx.setTransform(scale,0,0,scale,0,0);
-  scenery();
-  if (!lair) drawTrailObjects();
+  if (chapter >= 0) {
+    chapterScenery(chapters[chapter]);
+    drawChapterObjects();
+  } else {
+    scenery();
+    if (!lair) drawTrailObjects();
+  }
   ctx.save();
   if (shake > 0) ctx.translate(Math.sin(shake * 146) * shake * 15,0);
   for (const pickup of pickups) {
@@ -859,7 +1190,7 @@ function render() {
   ctx.restore();
 }
 
-const keyActions = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', ArrowDown:'duck', KeyS:'duck', ShiftLeft:'dodge', ShiftRight:'dodge', Space:'attack', KeyQ:'swap', Escape:'pause' };
+const keyActions = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', ArrowDown:'duck', KeyS:'duck', ShiftLeft:'dodge', ShiftRight:'dodge', Space:'attack', KeyQ:'swap', KeyE:'interact', Escape:'pause' };
 const keyCodes = new Set();
 window.addEventListener('keydown', event => {
   const action = keyActions[event.code];
@@ -869,7 +1200,10 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (!action || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (mode !== 'playing' && !(mode === 'paused' && action === 'pause')) return;
+  if (mode !== 'playing' && !(mode === 'paused' && action === 'pause')) {
+    if (action === 'attack' && (event.repeat || !(event.target instanceof HTMLButtonElement))) event.preventDefault();
+    return;
+  }
   if (event.target instanceof HTMLButtonElement && action === 'attack') return;
   event.preventDefault();
   if (event.repeat) return;
@@ -885,6 +1219,7 @@ window.addEventListener('keyup', event => {
 window.addEventListener('blur', () => { if (mode === 'playing') pause(); });
 byId('pause').addEventListener('click', () => { pause(); byId('pause').blur(); });
 byId('start').addEventListener('click', begin);
+byId('expedition').addEventListener('click', resumeAdventure);
 byId('restart').addEventListener('click', () => { byId('restart').blur(); startFresh(); });
 byId('sound').addEventListener('click', () => {
   const button = byId('sound');
@@ -914,6 +1249,10 @@ for (const button of document.querySelectorAll('[data-action]')) {
 }
 
 freshRun();
+if (trailSave) {
+  byId('expedition').hidden = false;
+  byId('expedition').textContent = trailSave.index ? `Resume at ${chapters[trailSave.index].name}` : 'Continue after castle';
+}
 let previous = performance.now();
 function frame(now) {
   const dt = Math.min((now - previous) / 1000,.025);
