@@ -2,19 +2,24 @@
 
 [Play The Forest Murder](https://ollieroberts.github.io/forest-murder/)
 
-A cartoon browser adventure about a bunny with 15 hearts and five weapons to collect. Defeat 13 creatures across Moonlit Woods, Bramble Hollow and Witchlight Grove to enter the haunted castle.
+Fight across ten levels, from the Moonlit Woods to the Heartwood. Start with a dagger, collect five weapons with different attack speeds, and learn to spot the monsters waiting in the trees. Every level ends with a large boss. Bosses gain ground shockwaves at half health.
 
-Duck high swings, jump low sweeps and brambles, and dodge charges. A well-timed evade lets you attack again immediately. Lantern camps after the fourth and eighth fights restore your hearts and save a checkpoint for the current run. If you lose in the castle, you can retry the duel directly. The zombie starts using ground shockwaves at half health.
+| Level | End boss |
+| --- | --- |
+| Moonlit Woods | Moonstag |
+| Bramble Hollow | Thornback |
+| Witchlight Grove | Witchlight Warden |
+| Haunted Castle | Castle Zombie |
+| Flooded Tunnels | Flood Leviathan |
+| Hollow Canopy | Cursed Owl |
+| Bell Tower | Bell Keeper |
+| Lantern Marsh | Bog Tusk |
+| Frostfall Cliffs | Frost Sentinel |
+| Heartwood | Hollow Heart |
 
-The castle victory opens three more levels.
+The six routes beyond the castle each have four encounters before the boss, plus hazards, ledges and tasks along the trail. Drain the tunnels, rescue stranded creatures, ring the tower bell and light the way through the marsh. Some tasks sit on high ledges.
 
-| Level | Objective | Hazards |
-| --- | --- | --- |
-| Flooded Tunnels | Open the sluice, defeat the Tunnel Eel and free the mole | Bursting water jets |
-| Hollow Canopy | Help two owlets and defeat the Cursed Owl | Swooping bats |
-| Bell Tower | Defeat the Bell Keeper and ring the bell to lift the curse | Falling stones and ground shockwaves |
-
-Each new level starts with full hearts and a checkpoint. The title screen can resume your latest unlocked level in the same browser. If your browser has a forest and castle record from the earlier game, you can continue straight to the tunnels. Separate records are kept for the castle split and the fastest uninterrupted full adventure. Use the Sound button to enable sound effects.
+Lantern camps restore your 15 hearts and save your progress for the current attempt. When a new post-castle level unlocks, the title screen can resume from that level on the same browser. Earlier unlocks still work. Expanded-route records are timed separately from the original castle record.
 
 ## Controls
 
@@ -22,6 +27,7 @@ Each new level starts with full hearts and a checkpoint. The title screen can re
 | --- | --- |
 | Move | Left and Right arrows, or A and D |
 | Jump | Up arrow or W |
+| Double-jump | Tap Up or W a second time while airborne |
 | Duck | Down arrow or S |
 | Dodge | Shift |
 | Attack | Space |
@@ -30,24 +36,14 @@ Each new level starts with full hearts and a checkpoint. The title screen can re
 | Help a creature or use an object | E |
 | Pause | Escape |
 
-Touch controls appear on phones and tablets. Walk over a weapon to equip it. On a results screen, click or tap a choice, or use Tab to select a button and then Enter.
+On touchscreens, tap **Jump** twice to double-jump and use **Help / Use** to interact. Walk over a weapon to equip it. On a results screen, click or tap a choice, or use Tab to select a button and press Enter.
 
-| Weapon | Hearts of damage |
-| --- | ---: |
-| Axe | 1 |
-| Sword | 3 |
-| Chainsaw | 2 |
-| Poison | 2 |
-| Dagger | 1 |
-
-| Creature | Hearts | Weapon |
-| --- | ---: | --- |
-| Fox | 5 | Sword |
-| Wolf | 7 | Axe |
-| Big Bunny | 9 | Chainsaw |
-| Castle Zombie | 20 | Swings, sweeps, charges and ground shockwaves |
-| Tunnel Eel | 11 | Charges and low sweeps |
-| Cursed Owl | 14 | High strikes, charges and low sweeps |
-| Bell Keeper | 24 | Sweeps, charges, high strikes and ground shockwaves |
+| Weapon | Hearts of damage | Seconds between attacks |
+| --- | ---: | ---: |
+| Dagger | 1 | 0.23 |
+| Axe | 1 | 0.27 |
+| Chainsaw | 2 | 0.29 |
+| Sword | 3 | 0.50 |
+| Poison | 2 | 0.65 |
 
 Open `index.html` in a modern browser to play offline. GitHub Pages publishes the `main` branch from the repository root.
