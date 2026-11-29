@@ -41,9 +41,16 @@ progress { display:block; width:min(140px,25vw); height:8px; accent-color:#ed887
 h1:focus { outline:none; }
 .overlay { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(90deg,#111e1ae8 0%,#111e1ab7 45%,#111e1a10 100%); padding:24px clamp(20px,7vw,76px); }
 .panel { width:100%; }
+.prologue { position:absolute; inset:0; z-index:2; background:#181725; display:grid; grid-template-rows:1fr auto; }
+.prologue video { width:100%; height:100%; min-height:0; object-fit:contain; }
+.prologue footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; background:#211f2b; }
+.prologue footer div { display:flex; gap:8px; }
+#companions { display:block; color:#ecd7a8; margin-top:3px; }
+@media (max-width:520px) { #progress-path { gap:2px; } #progress-path i { width:3px; } }
 .kicker { color:var(--gold); letter-spacing:.17em; font-size:12px; font-weight:800; text-transform:uppercase; }
 h1 { margin:6px 0 10px; font:700 clamp(42px,8vw,100px)/.92 Georgia,serif; letter-spacing:-.064em; text-shadow:0 4px #101915; }
 .panel p { max-width:35ch; color:#f2ead6; margin:0 0 20px; font-size:clamp(14px,2vw,17px); }
+#watch-prologue { margin-top:8px; }
 .primary { background:var(--gold); color:#281e13; padding:9px 22px; min-height:47px; border-color:transparent; }
 .primary:hover { background:#ffda9d; }
 [hidden] { display:none !important; }
@@ -63,7 +70,7 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
   <section class="stage" aria-label="The Forest Murder game">
     <canvas id="scene" aria-label="Side-scrolling cartoon forest and castle"></canvas>
     <div id="hud" class="hud" hidden>
-      <div><b id="hearts"></b><progress id="life" aria-label="Bunny hearts" max="15" value="15"></progress></div>
+      <div><b id="hearts"></b><progress id="life" aria-label="Bunny hearts" max="15" value="15"></progress><small id="companions" hidden></small></div>
       <div><b id="chapter"></b><small id="count" aria-live="polite"></small><div id="progress-path" aria-hidden="true"></div></div>
       <div><b id="weapon"></b><small id="power"></small></div>
     </div>
@@ -74,11 +81,15 @@ kbd { display:inline-block; min-width:23px; padding:1px 5px; margin-right:3px; t
       <div class="panel">
         <div id="kicker" class="kicker">An adventure after dark</div>
         <h1 id="title" tabindex="-1">The Forest<br>Murder</h1>
-        <p id="description">Fight your way to the haunted castle, then follow the trail below it to lift the forest’s curse.</p>
+        <p id="description">Evil spirits have taken your friends. Free them and fight together to lift the forest’s curse.</p>
         <div class="panel-actions"><button id="start" type="button" class="primary">Enter the forest</button><button id="expedition" type="button" hidden>Continue after castle</button><button id="restart" type="button" hidden>Start fresh</button></div>
-        <small id="record" hidden></small>
+        <button id="watch-prologue" type="button">Watch prologue</button><small id="record" hidden></small>
       </div>
     </div>
+    <section id="prologue" class="prologue" aria-label="The Cottage Warning prologue" hidden>
+      <video id="prologue-video" src="prologue.mp4" preload="metadata" playsinline muted aria-label="Animated prologue with on-screen dialogue"></video>
+      <footer><span>The Cottage Warning</span><div><button id="prologue-toggle" type="button">Pause video</button><button id="prologue-skip" type="button">Skip prologue</button></div></footer>
+    </section>
   </section>
   <div class="touch" aria-label="Touch controls">
     <div><button data-action="left" aria-label="Move left">◀</button><button data-action="right" aria-label="Move right">▶</button><button data-action="duck">Duck</button></div>
@@ -122,6 +133,11 @@ for (const [type, creature] of Object.entries(creatures)) {
   creature.visualScale = creature.size*(type === 'heart' ? 4 : 2);
   creature.hearts = type === 'heart' ? 90 : Math.ceil(creature.hearts*1.6);
 }
+const friends = {
+  owl: { name:'Snowy Owl', short:'Owl', level:1, weapon:'dagger', colour:'#f1e8ff', cooldown:3.9, windup:.45, damage:3, cue:'Dagger swoop' },
+  mole: { name:'Mole', short:'Mole', level:0, weapon:'poison', colour:'#adf08e', cooldown:4.8, windup:.87, damage:1, cue:'Tunnel ambush' },
+  fox: { name:'Snowy Fox', short:'Fox', level:4, weapon:'chainsaw', colour:'#e7f3ff', cooldown:4.1, windup:.6, damage:2, cue:'Chainsaw rush' },
+};
 const ledge = (x,height) => ({ x, height, width:136 });
 const route = details => ({
   ...details, exit:6980,
@@ -141,31 +157,31 @@ const chapters = [
     hint:'Watch for bubbling pipes. Open the sluice and look for the lost mole.',
     terrain:'water', art:'cave', objective:'Sluice & rescue', enemies:['wolf','fox','bunny','wolf','fox','bunny','wolf'], boss:'eel',
     palette:['#142b36','#3c6967','#233f4b','#1a2f35','#76cece'],
-    objects:[{ x:1090,type:'wheel',prompt:'Open the sluice' },{ x:5190,y:138,type:'wheel',prompt:'Open the upper sluice' },{ x:6080,type:'mole',prompt:'Free the trapped mole' }] }),
-  route({ name:'Hollow Canopy', intro:'The mole opens a path into the treetops. Two owlets are stranded there.',
+    objects:[{ x:1090,type:'wheel',prompt:'Open the sluice' },{ x:5190,y:138,type:'wheel',prompt:'Open the upper sluice' },{ x:6080,type:'cage', friend:'mole',prompt:'Free the Mole' }] }),
+  route({ name:'Hollow Canopy', intro:'The mole opens a path into the treetops. Two owlets and your Snowy Owl friend are trapped there.',
     hint:'Duck under bats and watch the branches. Double-jump to the high owlet.',
     terrain:'bat', art:'trees', objective:'Nest rescue', enemies:['tree','fox','tree','wolf','tree','bunny','tree'], boss:'owl',
-    palette:['#252945','#66648b','#373651','#2c2945','#d9b4ff'],
-    objects:[{ x:866,y:105,type:'owlet',prompt:'Help the first owlet' },{ x:5188,y:138,type:'owlet',prompt:'Help the second owlet' },{ x:6090,type:'lantern',prompt:'Light the way to the nest' }] }),
+    palette:['#27224a','#76649e','#46416b','#30284f','#d9b4ff'],
+    objects:[{ x:866,y:105,type:'owlet',prompt:'Help the first owlet' },{ x:5188,y:138,type:'owlet',prompt:'Help the second owlet' },{ x:6090,type:'lantern',prompt:'Light the way to the nest' },{ x:4150,y:122,type:'cage',friend:'owl',prompt:'Free the Snowy Owl' }] }),
   route({ name:'Bell Tower', intro:'The tower bell can reveal where the curse began.',
     hint:'Move away from the warning rings. Wind the bell chain, then face the Keeper.',
     terrain:'stone', art:'tower', objective:'Bell mechanism', enemies:['wolf','bunny','fox','wolf','bunny','wolf','bunny'], boss:'keeper',
-    palette:['#342b39','#80604f','#4b3c48','#31283a','#ffcc86'],
+    palette:['#422731','#a9764d','#754b48','#432b32','#ffcc86'],
     objects:[{ x:1915,y:138,type:'wheel',prompt:'Wind the bell chain' },{ x:4250,type:'wheel',prompt:'Release the tower lock' },{ x:6110,type:'bell',prompt:'Ring the tower bell' }] }),
   route({ name:'Lantern Marsh', intro:'The bell reveals a drowned road into the marsh. Guide the lost fireflies back to their lanterns.',
     hint:'Dodge the water spouts and tree ambushes. Three lanterns light the way to Bog Tusk.',
     terrain:'water', art:'trees', objective:'Lanterns lit', enemies:['tree','bunny','tree','wolf','fox','tree','bunny'], boss:'boar',
-    palette:['#1a2d38','#64734d','#344f49','#1b353a','#f1d886'],
+    palette:['#384125','#7d884b','#4c5832','#293c26','#e7e68f'],
     objects:[{ x:869,y:105,type:'lantern',prompt:'Light the high lantern' },{ x:4218,y:122,type:'lantern',prompt:'Light the marsh lantern' },{ x:6090,type:'lantern',prompt:'Light the last lantern' }] }),
-  route({ name:'Frostfall Cliffs', intro:'Beyond the marsh, a snow hare has lost the trail in the ice.',
+  route({ name:'Frostfall Cliffs', intro:'Beyond the marsh, the Snowy Fox is locked in an icebound cage.',
     hint:'Watch for falling ice. Mark the cliff trail and help the snow hare.',
     terrain:'stone', art:'cave', objective:'Trail & rescue', enemies:['fox','wolf','bunny','fox','wolf','bunny','wolf'], boss:'sentinel',
-    palette:['#22374e','#7399a7','#40596e','#24374e','#bce5fc'],
-    objects:[{ x:1915,y:138,type:'lantern',prompt:'Light the trail beacon' },{ x:5180,y:138,type:'lantern',prompt:'Light the upper beacon' },{ x:6100,type:'hare',prompt:'Guide the snow hare' }] }),
+    palette:['#1c355b','#82a9d0','#3e6287','#243753','#c8eaff'],
+    objects:[{ x:1915,y:138,type:'lantern',prompt:'Light the trail beacon' },{ x:5180,y:138,type:'lantern',prompt:'Light the upper beacon' },{ x:6100,type:'hare',prompt:'Guide the snow hare' },{ x:4230,y:122,type:'cage',friend:'fox',prompt:'Free the Snowy Fox' }] }),
   route({ name:'Heartwood', intro:'The trail reaches the oldest tree. The curse is rooted inside.',
     hint:'Look up for ambushes. Free the trapped fox and reach the Hollow Heart.',
     terrain:'bat', art:'trees', objective:'Creatures freed', enemies:['tree','wolf','tree','bunny','tree','wolf','tree'], boss:'heart',
-    palette:['#282239','#846076','#50364e','#2c2537','#ffb7db'],
+    palette:['#351e33','#984b65','#62324d','#421f37','#ffb7db'],
     objects:[{ x:1915,y:138,type:'hare',prompt:'Free the trapped fox' },{ x:4220,y:122,type:'lantern',prompt:'Light the root lantern' },{ x:6110,type:'wheel',prompt:'Open the Heartwood gate' }] }),
 ];
 const castleRoute = {
@@ -191,8 +207,8 @@ const thorns = encounters.flatMap((_,index) => index >= 2 && index%3 !== 1 ? [en
 const forestLedges = encounters.map((_,index) => ledge(encounterX(index)+128,index%2 ? 94 : 112));
 const stages = [
   { name:'Moonlit Woods', sky:['#152a30','#738b6c'], trees:['#476350','#2d4e40','#203a32'], trail:['#4e6041','#202c24'], light:'#ffec85' },
-  { name:'Bramble Hollow', sky:['#28333b','#907365'], trees:['#665b59','#4f4547','#383540'], trail:['#695641','#29242b'], light:'#ffcf98' },
-  { name:'Witchlight Grove', sky:['#242339','#626786'], trees:['#50546e','#42445a','#333448'], trail:['#565269','#252236'], light:'#dbbbff' },
+  { name:'Bramble Hollow', sky:['#492e2b','#a47359'], trees:['#79594c','#624336','#442e29'], trail:['#745341','#392720'], light:'#ffcf98' },
+  { name:'Witchlight Grove', sky:['#192e46','#4f728c'], trees:['#365776','#2e4565','#20334c'], trail:['#485974','#232d46'], light:'#8fe1fe' },
 ];
 const moves = {
   high: { advice:'High swing · Duck', colour:'#ffd396' },
@@ -226,7 +242,9 @@ let mode = 'title';
 let player, enemy, pickups, projectiles, particles, rootfalls, kills, camera, lair, hintTime, shake, elapsed;
 let labels, waves, checkpoint, retries, arenaTime, audio, bestTime, warnedThorns;
 let chapter = -1, chapterTime, helped, nextChapter, trailSave, fullBest, resumed;
-let fightIndex, forestBossCount, routeCamp, expandedCastleBest;
+let fightIndex, forestBossCount, routeCamp, expandedCastleBest, party, gate;
+let prologueSeen = false;
+try { prologueSeen = localStorage.getItem('forest-murder-prologue-seen') === '1'; } catch {}
 try { bestTime = Number(localStorage.getItem('forest-murder-best-time')) || 0; } catch {}
 try {
   expandedCastleBest = Number(localStorage.getItem('forest-murder-long-mission-castle-time')) || 0;
@@ -284,7 +302,8 @@ function freshRun() {
   enemy = null;
   pickups = caches.map(item => ({ ...item }));
   clearEffects();
-  checkpoint = null;
+  checkpoint = gate = null;
+  setParty([]);
   warnedThorns = false;
   kills = camera = hintTime = shake = elapsed = retries = arenaTime = 0;
   lair = false;
@@ -298,7 +317,7 @@ function freshRun() {
 }
 
 function saveCheckpoint() {
-  checkpoint = { x:player.x, kills, lair, chapter, fightIndex, forestBossCount, routeCamp, helped:[...helped], inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
+  checkpoint = { x:player.x, kills, lair, chapter, fightIndex, forestBossCount, routeCamp, helped:[...helped], friends:[...party.keys()], gate:gate && {...gate}, inventory:[...player.inventory], slot:player.slot, pickups:pickups.map(item => ({ ...item })) };
 }
 
 function restoreCheckpoint() {
@@ -310,6 +329,8 @@ function restoreCheckpoint() {
   chapter = saved.chapter;
   chapterTime = 0;
   helped = new Set(saved.helped);
+  gate = saved.gate && {...saved.gate};
+  setParty(saved.friends);
   ({fightIndex,forestBossCount,routeCamp} = saved);
   pickups = saved.pickups.map(item => ({ ...item }));
   Object.assign(player,{ x:saved.x, inventory:[...saved.inventory], slot:saved.slot, hearts:15,
@@ -332,6 +353,7 @@ function showOverlay(kicker, title, description, button) {
   byId('title').textContent = title;
   byId('description').textContent = description;
   byId('start').textContent = button;
+  byId('watch-prologue').hidden = mode !== 'title';
   byId('restart').hidden = mode !== 'lost' || !checkpoint;
   byId('expedition').hidden = true;
   byId('interact').hidden = true;
@@ -357,7 +379,7 @@ function play() {
   byId('overlay').hidden = true;
   byId('hud').hidden = false;
   byId('pause').hidden = false;
-  byId('touch-interact').hidden = chapter < 0;
+  byId('touch-interact').hidden = false;
   document.activeElement?.blur();
   refreshHud();
 }
@@ -407,7 +429,7 @@ function chapterBreak(index, title) {
   mode = 'chapter';
   byId('hint').hidden = byId('pause').hidden = true;
   if (!trailSave || index >= trailSave.index) {
-    trailSave = { index, inventory:[...player.inventory], slot:player.slot };
+    trailSave = { index, inventory:[...player.inventory], slot:player.slot, friends:[...party.keys()] };
     try { localStorage.setItem('forest-murder-chapter', JSON.stringify(trailSave)); } catch {}
   }
   chime('victory');
@@ -420,7 +442,7 @@ function enterChapter(index) {
   chapterTime = fightIndex = 0;
   routeCamp = 0;
   helped.clear();
-  enemy = null;
+  enemy = gate = null;
   pickups = [];
   clearEffects();
   Object.assign(player,{ x:108, y:0, vy:0, jumps:0, diving:false, diveReady:false, platform:null, face:1, hearts:15, attack:0, slash:0, dodge:0, dodgeWait:0, invulnerable:0, moving:false, duck:false });
@@ -438,6 +460,9 @@ function resumeAdventure() {
   kills = encounters.length;
   player.inventory = [...trailSave.inventory];
   player.slot = trailSave.slot;
+  const rescued = Array.isArray(trailSave.friends) ? trailSave.friends :
+    Object.keys(friends).filter(id => friends[id].level < trailSave.index);
+  setParty(rescued);
   enterChapter(trailSave.index);
 }
 
@@ -452,6 +477,9 @@ function refreshHud() {
   byId('progress-path').hidden = Boolean(level);
   for (const [index, pip] of [...byId('progress-path').children].entries()) pip.classList.toggle('cleared',index < kills);
   byId('weapon').textContent = current.name;
+  const companions = byId('companions');
+  companions.hidden = !party.size;
+  companions.textContent = [...party.keys()].map(id => friends[id].short).join(' · ');
   byId('power').textContent = current === weapons.axe ? 'Space · Throw axe' :
     `${current.damage} ${current.damage === 1 ? 'heart' : 'hearts'} per hit`;
   byId('enemy').hidden = !enemy;
@@ -477,6 +505,7 @@ function spawn(type, x, options = {}) {
 }
 
 function enterCastle() {
+  gate = null;
   lair = true;
   player.x = 110;
   player.y = player.vy = camera = player.jumps = 0;
@@ -535,31 +564,14 @@ function hurtEnemy(damage, colour) {
     if (target.spec.boss) {
       waves = [];
       rootfalls = [];
-    }
-    if (target.type === 'zombie') {
-      if (!retries && (!expandedCastleBest || arenaTime < expandedCastleBest)) {
-        expandedCastleBest = arenaTime;
-        try { localStorage.setItem('forest-murder-long-mission-castle-time',String(expandedCastleBest)); } catch {}
-      }
+      if (currentRoute()) fightIndex++;
+      dropBossKey(target);
       refreshHud();
-      chapterBreak(0,'Castle cleared!');
       return;
     }
     if (currentRoute()) {
       fightIndex++;
-      if (target.spec.boss) {
-        refreshHud();
-        if (chapter === chapters.length-1) finish(true);
-        else chapterBreak(chapter+1,`${chapters[chapter].name} cleared!`);
-        return;
-      }
       showHint(`${target.spec.name} defeated. Head right.`,3);
-      refreshHud();
-      return;
-    }
-    if (target.spec.boss) {
-      forestBossCount++;
-      showHint(kills === encounters.length ? 'The castle path is open. Head right.' : `${target.spec.name} defeated. The next stretch of forest is open.`,4);
       refreshHud();
       return;
     }
@@ -607,7 +619,7 @@ function attack() {
 
 function act(action) {
   if (mode !== 'playing') return;
-  if (action === 'interact') helpNearby();
+  if (action === 'interact') interactNearby();
   if (action === 'attack') attack();
   if (action === 'jump' && player.jumps < 2) {
     player.platform = null;
@@ -655,15 +667,26 @@ function nearbyObject() {
   return chapters[chapter]?.objects.find(object => !helped.has(object) && Math.abs(player.x-object.x) <= 57 && Math.abs(player.y-(object.y ?? 0)) < 33);
 }
 
-function helpNearby() {
+function interactNearby() {
+  if (nearDoor()) {
+    if (gate.collected) openGate();
+    else showHint('Collect the key the boss dropped.');
+    return;
+  }
   const object = nearbyObject();
   if (!object) return;
   helped.add(object);
+  if (object.friend) {
+    recruit(object.friend);
+    const friend = friends[object.friend];
+    showHint(`${friend.name} joins you · ${friend.cue}`,5);
+    refreshHud();
+    return;
+  }
   burst(object.x,(object.y ?? 0)+35,'#f6db93',18);
   chime('camp');
   const messages = {
     wheel:chapter === 0 ? 'Sluice open. The nearby pipes are clear.' : chapter === 2 ? 'The tower mechanism is ready.' : 'The Heartwood gate is open.',
-    mole:'The mole is free. The path to the Leviathan is open.',
     owlet:'The owlet is safe.',
     bell:'The bell sounds. The Keeper stirs.',
     lantern:'The lantern lights the trail.',
@@ -671,6 +694,124 @@ function helpNearby() {
   };
   showHint(messages[object.type],4);
   refreshHud();
+}
+
+function setParty(ids) {
+  party = new Map();
+  for (const id of ids) if (Object.hasOwn(friends,id)) recruit(id);
+}
+
+function recruit(id) {
+  if (party.has(id)) return;
+  party.set(id,{ ready:elapsed+1, strike:null });
+}
+
+function updateParty() {
+  if (enemy?.venom && elapsed >= enemy.venom.next) {
+    const venom = enemy.venom;
+    venom.next = elapsed+.52;
+    if (--venom.ticks === 0) enemy.venom = null;
+    hurtEnemy(1,friends.mole.colour);
+  }
+  for (const [id, companion] of party) {
+    if (!enemy || mode !== 'playing') { companion.strike = null; continue; }
+    const friend = friends[id];
+    const strike = companion.strike;
+    if (strike?.target === enemy) {
+      if (elapsed < strike.end) continue;
+      companion.strike = null;
+      const radius = id === 'mole' ? 76 : id === 'owl' ? 140 : 100;
+      if (Math.abs(enemy.x-strike.x) > radius+targetRadius(enemy) || (id === 'mole' && enemy.y > 32)) continue;
+      if (id === 'mole') enemy.venom = { ticks:2, next:elapsed+.5 };
+      if (id === 'fox' && !strike.followUp) companion.strike = { ...strike, from:strike.x, followUp:true, end:elapsed+.19 };
+      burst(enemy.x,id === 'mole' ? 18 : 50,friend.colour,10);
+      if (!strike.followUp) floating(friend.cue,enemy.x,enemy.spec.boss ? diveTargetHeight(enemy)+45 : 95,friend.colour);
+      hurtEnemy(friend.damage,friend.colour);
+    } else if (elapsed >= companion.ready && Math.abs(enemy.x-player.x) <= 330) {
+      companion.ready = elapsed+friend.cooldown;
+      companion.strike = { target:enemy, from:player.x, x:enemy.x, end:elapsed+friend.windup };
+    }
+  }
+}
+
+function dropBossKey(target) {
+  const route = currentRoute();
+  const door = route ? route.exit-35 : forestBossX(kills)+219;
+  gate = { door, key:clamp(target.x,60,door-58), collected:false };
+  showHint('Boss defeated! Pick up the dropped key, then open the door.',6);
+  chime('victory');
+}
+
+function nearDoor() {
+  return gate && Math.abs(player.x-gate.door) <= 50 && player.y < 32;
+}
+
+function openGate() {
+  gate = null;
+  if (lair) {
+    if (!retries && (!expandedCastleBest || arenaTime < expandedCastleBest)) {
+      expandedCastleBest = arenaTime;
+      try { localStorage.setItem('forest-murder-long-mission-castle-time',String(expandedCastleBest)); } catch {}
+    }
+    chapterBreak(0,'Castle cleared!');
+  } else if (chapter === chapters.length-1) {
+    finish(true);
+  } else if (chapter >= 0) {
+    chapterBreak(chapter+1,`${chapters[chapter].name} cleared!`);
+  } else {
+    forestBossCount++;
+    if (forestBossCount === forestBosses.length) enterCastle();
+    else showHint(`Door unlocked · ${forestStage().name}`,4);
+    refreshHud();
+  }
+}
+
+function updateGate() {
+  if (gate && !gate.collected && Math.abs(player.x-gate.key) <= 36 && player.y < 42) {
+    gate.collected = true;
+    burst(gate.key,24,'#ffdb8d');
+    chime('pickup');
+    showHint('Key picked up. Head right to open the door.',5);
+  }
+  const object = nearbyObject();
+  const prompt = byId('interact');
+  const action = nearDoor() ? (gate.collected ? 'Unlock the door' : 'Door locked · Find the boss key') : object?.prompt;
+  prompt.hidden = !action;
+  if (action) {
+    const control = touchScreen?.matches ? 'Help / Use' : 'E';
+    const message = `${control} · ${action}`;
+    if (prompt.textContent !== message) prompt.textContent = message;
+  }
+}
+
+function playPrologue() {
+  const video = byId('prologue-video');
+  mode = 'prologue';
+  clearInput();
+  byId('overlay').hidden = true;
+  byId('prologue').hidden = false;
+  video.currentTime = 0;
+  video.play().catch(() => {
+    byId('prologue-toggle').textContent = 'Play video';
+  });
+}
+
+function closePrologue() {
+  if (mode !== 'prologue') return;
+  byId('prologue-video').pause();
+  byId('prologue').hidden = true;
+  prologueSeen = true;
+  try { localStorage.setItem('forest-murder-prologue-seen','1'); } catch {}
+  mode = 'title';
+  showOverlay('An adventure after dark','The Forest Murder',
+    'Evil spirits have taken your friends. Free them and fight together to lift the forest’s curse.','Enter the forest');
+  showResumeOption();
+}
+
+function showResumeOption() {
+  if (!trailSave) return;
+  byId('expedition').hidden = false;
+  byId('expedition').textContent = trailSave.index ? `Resume at ${chapters[trailSave.index].name}` : 'Continue after castle';
 }
 
 function hazardState(hazard) {
@@ -724,14 +865,6 @@ function updateChapter(dt, level) {
     const tasksMissing = fightIndex === level.fights.length-1 && level.objects?.some(object => !helped.has(object));
     if (!tasksMissing) spawn(fight.type,fight.x,{ ambush:fight.ambush });
     else if (hintTime <= 0) showHint('Finish the marked tasks on the trail to open the boss arena.');
-  }
-  const object = nearbyObject();
-  const prompt = byId('interact');
-  prompt.hidden = !object;
-  if (object) {
-    const control = touchScreen?.matches ? 'Help / Use' : 'E';
-    const message = `${control} · ${object.prompt}`;
-    if (prompt.textContent !== message) prompt.textContent = message;
   }
 }
 
@@ -916,7 +1049,9 @@ function update(dt) {
   player.moving = speed !== 0;
   const level = currentRoute();
   const fight = level?.fights[fightIndex];
-  const edge = level ? Math.min(level.exit,fight ? fight.x+295 : level.exit) : forestEdge+60;
+  const forestBoss = forestBosses[forestBossCount];
+  const edge = level ? Math.min(level.exit,fight ? fight.x+295 : level.exit) :
+    forestBoss ? forestBossX(forestBoss.after)+250 : forestEdge+60;
   const {x:previousX,y:previousY} = player;
   player.x = clamp(player.x + speed * dt,32,edge);
   moveVertically(dt);
@@ -943,10 +1078,11 @@ function update(dt) {
     refreshHud();
   }
   pickups = pickups.filter(pickup => !pickup.collected);
-  if (level) {
+  updateGate();
+  if (level && !gate) {
     updateChapter(dt,level);
     if (mode !== 'playing') return;
-  } else if (!enemy) {
+  } else if (!level && !enemy && !gate) {
     const camp = camps.find(site => site.after === kills && checkpoint?.kills !== kills);
     const boss = forestBosses[forestBossCount];
     if (camp && player.x >= camp.x-18) restAt(camp.x);
@@ -955,11 +1091,12 @@ function update(dt) {
       if (player.x >= x-184) spawn(boss.type,x);
     } else if (!camp && kills < encounters.length && player.x >= encounterX(kills)-196) {
       spawn(encounters[kills],encounterX(kills),{ ambush:kills >= 2 && kills%3 === 2 });
-    } else if (kills === encounters.length && player.x >= forestEdge) enterCastle();
+    }
   }
   if (held('attack')) attack();
   if (mode !== 'playing') return;
   updateProjectiles(dt);
+  updateParty();
   if (enemy && mode === 'playing') enemyStep(dt);
   for (const wave of waves) {
     if (wave.delay > 0) { wave.delay -= dt; continue; }
@@ -1130,6 +1267,16 @@ function drawChapterObjects() {
       shape('#e8b869',[[x-9,ground-75],[x+9,ground-75],[x+19,ground-49],[x+22,ground-41],
         [x-22,ground-41],[x-17,ground-50]],'#765246');
       ellipse(x,ground-38,5,5,'#ffc787');
+    } else if (object.friend) {
+      box(x-25,ground-56,50,57,'#262734',5);
+      if (!done) {
+        drawCompanion(object.friend,x,ground,1);
+        for (let bar = -18; bar <= 18; bar += 9) box(x+bar,ground-54,3,54,'#9d8f8e',1);
+        box(x-5,ground-27,10,10,'#e6bb79',2);
+      } else {
+        box(x-23,ground-51,4,51,'#9d8f8e');
+        box(x+21,ground-51,4,51,'#9d8f8e');
+      }
     } else {
       ellipse(x,ground-14,19,14,object.type === 'mole' ? '#9a6b69' : '#b49ac6');
       ellipse(x,ground-27,15,13,object.type === 'mole' ? '#ba8b7b' : '#d8bdd1');
@@ -1149,11 +1296,77 @@ function drawChapterObjects() {
     if (!done) ellipse(x,ground-64-Math.sin(elapsed*6)*3,3,3,accent);
     ctx.restore();
   }
-  {
-    const x = level.exit-camera;
-    box(x-34,ground-81,68,81,accent+'70',[33,33,0,0]);
-    box(x-27,ground-73,54,73,enemy === null && fightIndex === level.fights.length ? '#5f916b' : '#241f33',[27,27,0,0]);
+}
+
+function drawCompanion(id, x, y, face, armed = false) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(face,1);
+  const outline = '#2d2832';
+  if (id === 'owl') {
+    ellipse(-7,-15,12,9,'#9daac0');
+    ellipse(0,-18,13,14,'#d5deed');
+    ellipse(6,-29,13,11,'#f6f0e5');
+    ellipse(2,-30,2.7,3,outline);
+    ellipse(11,-30,2.7,3,outline);
+    shape('#cea768',[[4,-26],[10,-26],[7,-20]]);
+  } else if (id === 'fox') {
+    shape('#d3deed',[[-11,-9],[-30,-8],[-37,-21],[-24,-18],[-8,-15]],outline);
+    ellipse(0,-11,17,10,'#f2efea');
+    shape('#f2efea',[[-3,-20],[0,-39],[8,-29],[13,-37],[16,-24],[25,-21],[11,-14]],outline);
+    ellipse(14,-25,2.4,2.8,outline);
+    ellipse(25,-21,2.4,2.2,outline);
+  } else {
+    ellipse(0,-11,15,11,'#896174');
+    ellipse(6,-23,13,10,'#b88b91');
+    ellipse(14,-20,7,3,'#eba99d');
+    ellipse(9,-26,2.1,2.3,outline);
   }
+  if (armed) drawWeapon(friends[id].weapon,17,-8,id === 'owl' ? 2.35 : 1.02);
+  ctx.restore();
+}
+
+function drawParty() {
+  let index = 0;
+  for (const [id, companion] of party) {
+    const friend = friends[id];
+    const trail = player.x-camera-player.face*(47+index++*34);
+    const strike = companion.strike;
+    if (!strike || strike.target !== enemy) {
+      drawCompanion(id,trail,ground-(id === 'owl' ? 63+Math.sin(elapsed*5)*7 : 0),player.face);
+      continue;
+    }
+    const progress = clamp(1-(strike.end-elapsed)/friend.windup,0,1);
+    const x = strike.from+(strike.x-strike.from)*progress-camera;
+    const face = Math.sign(strike.x-strike.from) || player.face;
+    if (id === 'mole' && progress < .79) {
+      for (let crumb = 0; crumb < 5; crumb++) ellipse(x-face*crumb*12,ground-4+Math.sin(elapsed*22+crumb)*3,6,3,'#a99b79');
+    } else {
+      const y = id === 'owl' ? 45+Math.sin(Math.PI*progress)*82 : id === 'mole' ? (progress-.79)*90 : 0;
+      drawCompanion(id,x,ground-y,face,true);
+    }
+  }
+}
+
+function drawKeyAndDoor() {
+  const route = currentRoute();
+  const boss = forestBosses[forestBossCount];
+  const door = gate?.door ?? (route ? route.exit-35 : forestBossX(boss.after)+219);
+  const x = door-camera;
+  if (x > -45 && x < width+45) {
+    box(x-37,ground-114,74,114,'#8b777a',[37,37,0,0]);
+    box(x-29,ground-106,58,106,gate?.collected ? '#51725f' : '#34263a',[29,29,0,0]);
+    for (let bar = -17; bar <= 17; bar += 17) box(x+bar,ground-86,3,86,'#ab8f753d');
+    ellipse(x+13,ground-46,5,5,'#e8c483');
+  }
+  if (!gate || gate.collected) return;
+  const keyX = gate.key-camera;
+  const y = ground-26-Math.sin(elapsed*5)*5;
+  ellipse(keyX,y,26,19,'#ffca8238');
+  ellipse(keyX-9,y,7,7,'#ffdb88');
+  ellipse(keyX-9,y,3,3,'#6e5445');
+  box(keyX-3,y-2,18,4,'#ffdb88',1);
+  box(keyX+10,y,4,7,'#ffdb88',1);
 }
 
 function scenery() {
@@ -1494,6 +1707,7 @@ function render() {
   }
   const route = currentRoute();
   if (route) for (const camp of route.camps) drawCamp(camp.x);
+  if (mode !== 'title' && mode !== 'prologue') drawKeyAndDoor();
   drawAmbushTree();
   ctx.save();
   if (shake > 0) ctx.translate(Math.sin(shake * 146) * shake * 15,0);
@@ -1531,12 +1745,16 @@ function render() {
       particle.blood && particle.y > 4 ? 3 : 2,particle.colour);
   }
   ctx.globalAlpha = 1;
-  if (mode === 'title') {
+  if (mode === 'title' || mode === 'prologue') {
     actor(width * .76,0,1,'hero',{ ...player, inventory:['sword'] });
     actor(width * .91,0,-1,'fox',{});
-  } else if (mode === 'won') actor(player.x,player.y,player.face,'hero',player);
+  } else if (mode === 'won') {
+    drawParty();
+    actor(player.x,player.y,player.face,'hero',player);
+  }
   else {
     if (enemy) actor(enemy.x,enemy.y,enemy.face,enemy.type,enemy);
+    drawParty();
     actor(player.x,player.y,player.face,'hero',player);
   }
   for (const label of labels) {
@@ -1581,6 +1799,17 @@ window.addEventListener('keyup', event => {
 window.addEventListener('blur', () => { if (mode === 'playing') pause(); });
 byId('pause').addEventListener('click', () => { pause(); byId('pause').blur(); });
 byId('start').addEventListener('click', begin);
+byId('watch-prologue').addEventListener('click',playPrologue);
+byId('prologue-skip').addEventListener('click',closePrologue);
+const prologueVideo = byId('prologue-video');
+prologueVideo.addEventListener('ended',closePrologue);
+prologueVideo.addEventListener('error',closePrologue);
+prologueVideo.addEventListener('play',() => { byId('prologue-toggle').textContent = 'Pause video'; });
+prologueVideo.addEventListener('pause',() => { byId('prologue-toggle').textContent = 'Play video'; });
+byId('prologue-toggle').addEventListener('click',() => {
+  if (prologueVideo.paused) prologueVideo.play().catch(closePrologue);
+  else prologueVideo.pause();
+});
 byId('expedition').addEventListener('click', resumeAdventure);
 byId('restart').addEventListener('click', () => { byId('restart').blur(); startFresh(); });
 byId('sound').addEventListener('click', () => {
@@ -1611,10 +1840,8 @@ for (const button of document.querySelectorAll('[data-action]')) {
 }
 
 freshRun();
-if (trailSave) {
-  byId('expedition').hidden = false;
-  byId('expedition').textContent = trailSave.index ? `Resume at ${chapters[trailSave.index].name}` : 'Continue after castle';
-}
+showResumeOption();
+if (!prologueSeen && typeof prologueVideo.play === 'function') playPrologue();
 let previous = performance.now();
 function frame(now) {
   const dt = Math.min((now - previous) / 1000,.025);
